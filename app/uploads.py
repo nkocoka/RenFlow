@@ -295,6 +295,18 @@ def extract_web_build(upload: UploadFile, settings: Settings) -> dict[str, Any]:
         zip_path.unlink(missing_ok=True)
 
 
+def delete_data_file(settings: Settings, relative_path: str | None) -> None:
+    """Delete a stored data file without allowing paths outside ``data/``."""
+
+    if not relative_path:
+        return
+    data_root = settings.data_dir.resolve()
+    target = (settings.data_dir / relative_path).resolve()
+    if target == data_root or data_root not in target.parents:
+        return
+    target.unlink(missing_ok=True)
+
+
 def delete_build_directory(settings: Settings, build_path: str) -> None:
     base = settings.build_dir.resolve()
     target = (settings.build_dir / build_path).resolve()

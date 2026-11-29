@@ -6,7 +6,7 @@ import re
 import sqlite3
 from urllib.parse import urlparse
 
-from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse, RedirectResponse
 
 from ..branding import load_branding, save_branding
@@ -14,7 +14,13 @@ from ..database import db, iso
 from ..project_template import create_project_from_template, template_label
 from ..security import assert_csrf, hash_password, verify_password
 from ..services import STAGES, clean_text, log_activity, next_project_slug, valid_date
-from ..uploads import save_brand_icon, save_project_background, save_user_avatar
+from ..uploads import (
+    delete_build_directory,
+    delete_data_file,
+    save_brand_icon,
+    save_project_background,
+    save_user_avatar,
+)
 from ..web import (
     redirect,
     render,
@@ -26,6 +32,10 @@ from ..web import (
 
 router = APIRouter()
 HEX_PATTERN = re.compile(r"^#[0-9A-Fa-f]{6}$")
+
+
+def _csrf_header(request: Request) -> None:
+    assert_csrf(request, request.headers.get("x-csrf-token"))
 
 
 def _safe_next(value: str | None) -> str:
@@ -425,3 +435,80 @@ def update_project(
             )
         connection.commit()
     return redirect("/settings", "项目资料已更新。")
+
+
+@router.post("/api/projects/{project_id}/delete")
+def delete_project(
+    request: Request,
+    project_id: int,
+    _: None = Depends(_csrf_header),
+):
+    require_permission(request, "manage_project")
+    settings = request.app.state.settings
+    with db(settings) as connection:
+        target = connection.execute(
+            "SELECT * FROM projects WHERE id = ? AND archived = 0", (project_id,)
+        ).fetchone()
+        if target is None:
+            raise HTTPException(status_code=404, detail="项目不存在。")
+        active_projects = int(
+            connection.execute("SELECT COUNT(*) FROM projects WHERE archived = 0").fetchone()[0]
+        )
+        if active_projects <= 1:
+            raise HTTPException(status_code=400, detail="至少需要保留一个项目，请先创建新项目再删除。")
+
+        resource_ids = [
+            int(row["id"])
+            for row in connection.execute(
+                "SELECT id FROM resources WHERE project_id = ?", (project_id,)
+            ).fetchall()
+        ]
+        build_ids = [
+            int(row["id"])
+            for row in connection.execute(
+                "SELECT id FROM builds WHERE project_id = ?", (project_id,)
+            ).fetchall()
+        ]
+        version_paths = [
+            row["file_path"]
+            for row in connection.execute(
+                "SELECT rv.file_path FROM resource_versions rv "
+                "JOIN resources r ON r.id = rv.resource_id WHERE r.project_id = ?",
+                (project_id,),
+            ).fetchall()
+        ]
+        build_paths = [
+            row["build_path"]
+            for row in connection.execute(
+                "SELECT build_path FROM builds WHERE project_id = ?", (project_id,)
+            ).fetchall()
+        ]
+        cover_path = target["cover_path"]
+
+        for target_type, ids in (("resource", resource_ids), ("build", build_ids)):
+            if not ids:
+                continue
+            placeholders = ",".join("?" for _ in ids)
+            connection.execute(
+                f"DELETE FROM comments WHERE target_type = ? AND target_id IN ({placeholders})",
+                (target_type, *ids),
+            )
+            connection.execute(
+                f"DELETE FROM ratings WHERE target_type = ? AND target_id IN ({placeholders})",
+                (target_type, *ids),
+            )
+        connection.execute(
+            "DELETE FROM comments WHERE target_type = 'project' AND target_id = ?", (project_id,)
+        )
+        connection.execute(
+            "DELETE FROM ratings WHERE target_type = 'project' AND target_id = ?", (project_id,)
+        )
+        connection.execute("DELETE FROM projects WHERE id = ?", (project_id,))
+        connection.commit()
+
+    for path in version_paths:
+        delete_data_file(settings, path)
+    for build_path in build_paths:
+        delete_build_directory(settings, build_path)
+    delete_data_file(settings, cover_path)
+    return JSONResponse({"ok": True, "message": "项目已永久删除。", "redirect_url": "/settings"})

@@ -75,3 +75,6 @@ First public, runnable release.
 - SQLite and local filesystem only; single-worker deployment recommended.
 
 - Desktop and source launchers now bind to `0.0.0.0` by default for LAN access; `--host` and `--port` remain fully overrideable, with a console warning and LAN URL.
+
+- Super administrators can permanently delete a project; the operation cascades resources, builds, workflow nodes, comments, ratings and stored files.
+- Deactivated accounts can be permanently deleted; active accounts must be disabled first, and self/last-super-admin deletion is blocked.

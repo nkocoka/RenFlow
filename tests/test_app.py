@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from app.config import Settings
-from app.database import db
+from app.database import db, iso
 from app.main import create_app
 
 BASE = Path(__file__).resolve().parent.parent
@@ -718,6 +718,135 @@ def test_project_management_and_switch(admin_client):
     )
     assert switch.status_code == 303
     assert "second_project" in admin_client.get("/dashboard").text
+
+
+def test_project_permanent_delete_cleans_data_and_files(admin_client):
+    settings = admin_client.app.state.settings
+    csrf = csrf_from(admin_client)
+    response = admin_client.post(
+        "/api/projects",
+        data={
+            "name": "delete_target",
+            "english_name": "DELETE",
+            "description": "",
+            "stage": "概念",
+            "target_date": "",
+            "accent_color": "#C25E8A",
+            "csrf_token": csrf,
+        },
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    with db(settings) as connection:
+        project_id = connection.execute(
+            "SELECT id FROM projects WHERE name = 'delete_target'"
+        ).fetchone()["id"]
+        asset_path = "uploads/backgrounds/delete_target_test.txt"
+        cover_path = "uploads/projects/delete_target_cover.txt"
+        for path in (asset_path, cover_path):
+            (settings.data_dir / path).parent.mkdir(parents=True, exist_ok=True)
+            (settings.data_dir / path).write_text("test", encoding="utf-8")
+        resource_id = connection.execute(
+            "INSERT INTO resources (project_id, title, category, created_by, created_at, updated_at) "
+            "VALUES (?, 'delete target asset', '背景', 1, ?, ?)",
+            (project_id, iso(), iso()),
+        ).lastrowid
+        connection.execute(
+            "INSERT INTO resource_versions (resource_id, version, file_path, file_name, mime_type, uploaded_by, created_at) "
+            "VALUES (?, 'v1', ?, 'test.txt', 'text/plain', 1, ?)",
+            (resource_id, asset_path, iso()),
+        )
+        connection.execute(
+            "INSERT INTO comments (user_id, target_type, target_id, body, created_at) "
+            "VALUES (1, 'resource', ?, 'delete me', ?)",
+            (resource_id, iso()),
+        )
+        connection.execute(
+            "INSERT INTO ratings (user_id, target_type, target_id, score, created_at, updated_at) "
+            "VALUES (1, 'resource', ?, 5, ?, ?)",
+            (resource_id, iso(), iso()),
+        )
+        connection.execute(
+            "INSERT INTO builds (project_id, name, version, build_path, file_name, uploaded_by, created_at, updated_at) "
+            "VALUES (?, 'delete build', 'v1', 'delete_target_build', 'build.zip', 1, ?, ?)",
+            (project_id, iso(), iso()),
+        )
+        connection.execute(
+            "UPDATE projects SET cover_path = ? WHERE id = ?", (cover_path, project_id)
+        )
+        connection.commit()
+    settings_page = admin_client.get("/settings")
+    assert f"/api/projects/{project_id}/delete" in settings_page.text
+    build_dir = settings.build_dir / "delete_target_build"
+    build_dir.mkdir(parents=True, exist_ok=True)
+    (build_dir / "index.html").write_text("build", encoding="utf-8")
+
+    deleted = admin_client.post(
+        f"/api/projects/{project_id}/delete",
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert deleted.status_code == 200, deleted.text
+    with db(settings) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM projects WHERE id = ?", (project_id,)
+        ).fetchone()[0] == 0
+        assert connection.execute(
+            "SELECT COUNT(*) FROM resources WHERE project_id = ?", (project_id,)
+        ).fetchone()[0] == 0
+        assert connection.execute(
+            "SELECT COUNT(*) FROM builds WHERE project_id = ?", (project_id,)
+        ).fetchone()[0] == 0
+        assert connection.execute(
+            "SELECT COUNT(*) FROM comments WHERE target_type = 'resource' AND target_id = ?",
+            (resource_id,),
+        ).fetchone()[0] == 0
+        assert connection.execute(
+            "SELECT COUNT(*) FROM ratings WHERE target_type = 'resource' AND target_id = ?",
+            (resource_id,),
+        ).fetchone()[0] == 0
+    assert not (settings.data_dir / asset_path).exists()
+    assert not (settings.data_dir / cover_path).exists()
+    assert not build_dir.exists()
+    assert admin_client.get("/settings").status_code == 200
+
+
+def test_only_inactive_accounts_can_be_permanently_deleted(admin_client):
+    csrf = csrf_from(admin_client)
+    created = admin_client.post(
+        "/api/users",
+        headers={"X-CSRF-Token": csrf},
+        data={
+            "display_name": "删除测试账户",
+            "username": "delete_user_test",
+            "email": "delete_user_test@example.com",
+            "role": "artist",
+            "title": "",
+            "password": "DeleteUser@2026",
+        },
+    )
+    assert created.status_code == 200, created.text
+    user_id = created.json()["user_id"]
+
+    active_delete = admin_client.post(
+        f"/api/users/{user_id}/delete", headers={"X-CSRF-Token": csrf}
+    )
+    assert active_delete.status_code == 400
+
+    toggled = admin_client.post(
+        f"/api/users/{user_id}/toggle", headers={"X-CSRF-Token": csrf}
+    )
+    assert toggled.status_code == 200
+    page = admin_client.get("/team")
+    assert f"/api/users/{user_id}/delete" in page.text
+
+    deleted = admin_client.post(
+        f"/api/users/{user_id}/delete", headers={"X-CSRF-Token": csrf}
+    )
+    assert deleted.status_code == 200, deleted.text
+    with db(admin_client.app.state.settings) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM users WHERE id = ?", (user_id,)
+        ).fetchone()[0] == 0
 
 
 def test_team_management(admin_client):

@@ -12,6 +12,7 @@ from ..database import db, iso
 from ..permissions import ROLE_ORDER
 from ..security import assert_csrf, hash_password
 from ..services import clean_text, log_activity
+from ..uploads import delete_data_file
 from ..web import render, require_permission, require_project
 
 router = APIRouter()
@@ -236,3 +237,39 @@ def reset_password(
         )
         connection.commit()
     return JSONResponse({"ok": True, "message": "密码已重置。"})
+
+
+@router.post("/api/users/{user_id}/delete")
+def delete_user(
+    request: Request,
+    user_id: int,
+    _: None = Depends(csrf_header),
+):
+    auth = require_permission(request, "manage_users")
+    auth, project = require_project(request)
+    if user_id == auth.user["id"]:
+        raise HTTPException(status_code=400, detail="不能删除自己的账户。")
+    settings = request.app.state.settings
+    avatar_path = None
+    with db(settings) as connection:
+        target = connection.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+        if target is None:
+            raise HTTPException(status_code=404, detail="账户不存在。")
+        if target["is_active"]:
+            raise HTTPException(status_code=400, detail="请先停用账户，再执行永久删除。")
+        if _active_super_admins(connection) == 0:
+            raise HTTPException(status_code=400, detail="至少需要保留一名启用中的超级管理员。")
+        avatar_path = target["avatar_path"]
+        log_activity(
+            connection,
+            project["id"],
+            auth.user["id"],
+            "team",
+            f"永久删除了停用账户 {target['display_name']}",
+            "user",
+            user_id,
+        )
+        connection.execute("DELETE FROM users WHERE id = ?", (user_id,))
+        connection.commit()
+    delete_data_file(settings, avatar_path)
+    return JSONResponse({"ok": True, "message": "停用账户已永久删除。", "redirect_url": "/team"})

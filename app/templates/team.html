@@ -50,6 +50,9 @@
         </select>
         <button class="icon-button" type="button" title="重置密码" data-reset-password="{{ member.id }}" data-reset-name="{{ member.display_name }}">{{ icon('lock', 15) }}</button>
         <button class="icon-button {{ 'danger' if member.is_active else '' }}" type="button" title="{{ '停用账户' if member.is_active else '启用账户' }}" data-toggle-user="{{ member.id }}" data-user-name="{{ member.display_name }}">{{ icon('archive' if member.is_active else 'refresh', 15) }}</button>
+        {% if not member.is_active %}
+        <button class="icon-button danger" type="button" title="永久删除停用账户" data-confirm="永久删除停用账户「{{ member.display_name }}」？该账户的评论、评分和会话将被清除，资源归属将变为未知，且无法恢复。" data-endpoint="/api/users/{{ member.id }}/delete" data-method="POST">{{ icon('trash', 15) }}</button>
+        {% endif %}
         {% else %}
         <span class="self-note">当前账户</span>
         {% endif %}

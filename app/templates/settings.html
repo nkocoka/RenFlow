@@ -131,6 +131,9 @@
           <span class="settings-project-swatch" style="background:{{ item.accent_color }}"></span>
           <div><b>{{ item.name }}</b><span>{{ item.stage }} · {{ item.english_name or '未命名项目' }}</span></div>
           {% if item.id == project.id %}<span class="tiny-tag">CURRENT</span>{% else %}<button class="icon-button" type="submit" title="切换到此项目">{{ icon('arrow-right', 15) }}</button>{% endif %}
+          {% if auth.can('manage_project') %}
+          <button class="icon-button danger" type="button" title="永久删除项目" data-confirm="永久删除项目「{{ item.name }}」？将同时删除所有资源、版本、构建、任务、评论与评分，并清理已上传文件，无法恢复。{% if item.id == project.id %} 删除当前项目后将自动切换到其他项目。{% endif %}" data-endpoint="/api/projects/{{ item.id }}/delete" data-method="POST">{{ icon('trash', 14) }}</button>
+          {% endif %}
         </form>
         {% endfor %}
       </div>

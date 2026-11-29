@@ -1941,3 +1941,7 @@ body { font-size: 15px; }
   text-decoration-color: rgba(120, 116, 105, .4); transition: color .2s;
 }
 .login-byline a:hover { color: var(--ink); text-decoration-color: currentColor; }
+
+/* destructive management actions */
+.icon-button.danger { color: var(--danger); }
+.icon-button.danger:hover { color: #fff; background: var(--danger); }
