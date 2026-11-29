@@ -183,12 +183,14 @@ RESOURCE_SELECT = """
              ORDER BY rv.created_at DESC, rv.id DESC LIMIT 1) AS latest_mime,
            (SELECT rv.file_name FROM resource_versions rv WHERE rv.resource_id = r.id
              ORDER BY rv.created_at DESC, rv.id DESC LIMIT 1) AS latest_file_name,
+           wn.title AS workflow_task_title,
            ROUND(COALESCE((SELECT AVG(score) FROM ratings ra
              WHERE ra.target_type = 'resource' AND ra.target_id = r.id), 0), 1) AS avg_rating,
            (SELECT COUNT(*) FROM ratings ra WHERE ra.target_type = 'resource' AND ra.target_id = r.id) AS rating_count,
            (SELECT COUNT(*) FROM comments c WHERE c.target_type = 'resource' AND c.target_id = r.id) AS comment_count
     FROM resources r
     LEFT JOIN users u ON u.id = r.created_by
+    LEFT JOIN workflow_nodes wn ON wn.id = r.workflow_node_id
 """
 
 

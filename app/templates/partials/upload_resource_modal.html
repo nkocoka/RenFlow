@@ -37,6 +37,18 @@
         </label>
       </div>
       <label class="field">
+        <span>所属子任务</span>
+        <select name="workflow_node_id">
+          <option value="">不关联具体子任务</option>
+          {% for branch_title, tasks in (workflow_tasks or [])|groupby('branch_title') %}
+          <optgroup label="{{ branch_title }}">
+            {% for task in tasks %}<option value="{{ task.id }}">{{ task.title }} · {{ task.owner_role }}</option>{% endfor %}
+          </optgroup>
+          {% endfor %}
+        </select>
+        <small class="field-help">选择后会归档到对应制作子任务，并显示在资源详情中。</small>
+      </label>
+      <label class="field">
         <span>版本说明 <i>*</i></span>
         <textarea name="changelog" rows="3" maxlength="600" placeholder="本次修改内容。" required></textarea>
       </label>

@@ -14,7 +14,7 @@
       <strong>{{ pulse.asset_total }}<em>项</em></strong>
     </div>
     {% if can_manage %}
-    <button type="button" class="button button-primary" data-new-node>{{ icon('plus', 17) }} 新增节点</button>
+    <button type="button" class="button button-primary" data-new-node>{{ icon('plus', 17) }} 新增子任务</button>
     {% endif %}
   </div>
 </header>
@@ -57,6 +57,9 @@
     </div>
     <div class="branch-summary-meta">
       <span>{{ branch.owner_role }}</span>
+      {% if can_manage %}
+      <button type="button" class="branch-delete-button" data-new-subtask="{{ branch.id }}" title="新增子任务" aria-label="在 {{ branch.title }} 下新增子任务">{{ icon('plus', 13) }}</button>
+      {% endif %}
       {% if can_manage_branches %}
       <button type="button" class="branch-delete-button" data-branch-delete="{{ branch.id }}" title="删除主分支" aria-label="删除主分支 {{ branch.title }}">{{ icon('trash', 13) }}</button>
       {% endif %}
@@ -69,6 +72,7 @@
   <header class="panel-head">
     <div class="panel-title"><span class="eyebrow">TASK LEDGER</span><h2>子任务</h2></div>
     <div class="task-filters">
+      {% if can_manage %}<button type="button" class="button button-ghost button-sm" data-new-node>{{ icon('plus', 14) }} 新增子任务</button>{% endif %}
       <select data-task-filter="status" aria-label="按状态筛选">
         <option value="">全部状态</option>
         {% for key, meta in task_statuses.items() %}<option value="{{ key }}">{{ meta.label }}</option>{% endfor %}

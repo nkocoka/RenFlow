@@ -500,6 +500,7 @@
   const workflowCanManage = drawer?.dataset.canManage === "true";
   const workflowCanManageBranches = drawer?.dataset.canManageBranches === "true";
   const workflowRootId = workflowParents[0]?.id;
+  const workflowFirstBranchId = workflowParents.find((choice) => Number(choice.depth) === 1)?.id || "";
   if (!workflowCanManageBranches && nodeForm) {
     nodeForm.querySelectorAll("[data-parent-select] option").forEach((option) => {
       if (!option.value || option.value === String(workflowRootId)) option.remove();
@@ -599,6 +600,23 @@
     if (parentSelect) parentSelect.value = String(parentId || "");
     openDrawer();
   }
+  function openNewSubtask(parentId = workflowFirstBranchId) {
+    if (!parentId) {
+      toast("请先创建主分支，再新增子任务。", "error");
+      return;
+    }
+    openNewNode(parentId);
+    if (!nodeForm) return;
+    $("[data-drawer-kicker]").textContent = "NEW CHILD TASK / CREATE";
+    $("[data-drawer-title]").textContent = "新增子任务";
+    const summary = $("[data-drawer-summary]");
+    if (summary) summary.innerHTML = '<span class="owner-chip">挂到选定的主分支下</span>';
+    const desc = $("[data-drawer-description]");
+    if (desc) desc.textContent = "填写任务名称、负责人与截止日期，保存后会出现在进度树和子任务台账中。";
+    $("[data-parent-field]")?.removeAttribute("hidden");
+    const submit = $("[data-node-submit]");
+    if (submit) submit.textContent = "创建子任务";
+  }
   function openNewBranch(rootId) {
     openNewNode(rootId || "");
     if (!nodeForm) return;
@@ -635,7 +653,13 @@
   $$("[data-task-row]").forEach((row) => {
     row.addEventListener("click", () => openNode(row.dataset.nodeId));
   });
-  $$("[data-new-node]").forEach((button) => button.addEventListener("click", () => openNewNode()));
+  $$("[data-new-node]").forEach((button) => button.addEventListener("click", () => openNewSubtask()));
+  $$("[data-new-subtask]").forEach((button) => {
+    button.addEventListener("click", (event) => {
+      event.stopPropagation();
+      openNewSubtask(button.dataset.newSubtask);
+    });
+  });
   $$("[data-new-branch]").forEach((button) => button.addEventListener("click", () => openNewBranch(button.dataset.rootId)));
   $$("[data-branch-delete]").forEach((button) => {
     button.addEventListener("click", async (event) => {

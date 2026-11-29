@@ -349,33 +349,42 @@ BRANCH_ASSET_CATEGORIES: dict[str, set[str]] = {
 
 def asset_counts(
     connection: sqlite3.Connection, project_id: int
-) -> tuple[dict[str, int], int, dict[str, int]]:
+) -> tuple[int, dict[str, int], dict[int, int]]:
+    """Split assets into legacy category buckets and explicit subtask links."""
+
     rows = connection.execute(
-        "SELECT category, COUNT(*) AS total FROM resources "
-        "WHERE project_id = ? AND is_deleted = 0 GROUP BY category",
+        "SELECT category, workflow_node_id FROM resources "
+        "WHERE project_id = ? AND is_deleted = 0",
         (project_id,),
     ).fetchall()
-    by_category = {row["category"]: int(row["total"]) for row in rows}
-    by_branch = {
-        branch: sum(by_category.get(category, 0) for category in categories)
-        for branch, categories in BRANCH_ASSET_CATEGORIES.items()
-    }
-    return by_branch, sum(by_category.values()), by_category
+    by_category: dict[str, int] = {}
+    by_node: dict[int, int] = {}
+    for row in rows:
+        node_id = row["workflow_node_id"]
+        if node_id is None:
+            by_category[row["category"]] = by_category.get(row["category"], 0) + 1
+        else:
+            by_node[int(node_id)] = by_node.get(int(node_id), 0) + 1
+    return len(rows), by_category, by_node
 
 
 def attach_tree_assets(
     tree: dict[str, Any],
     branches: list[dict[str, Any]],
     category_counts: dict[str, int] | None = None,
+    node_counts: dict[int, int] | None = None,
 ) -> None:
     by_title = {branch["title"]: int(branch.get("asset_count", 0)) for branch in branches}
     for branch in tree.get("branches", []):
         branch["asset_count"] = by_title.get(branch["title"], 0)
     category_counts = category_counts or {}
+    node_counts = node_counts or {}
     for node in tree.get("nodes", []):
         if node.get("_is_leaf"):
             categories = TASK_ASSET_CATEGORIES.get(node["title"], set())
-            node["_asset_count"] = sum(category_counts.get(category, 0) for category in categories)
+            node["_asset_count"] = node_counts.get(int(node["id"]), 0) + sum(
+                category_counts.get(category, 0) for category in categories
+            )
         elif node.get("_depth", 0) > 0:
             node["_asset_count"] = by_title.get(node["title"], 0)
 
@@ -384,7 +393,17 @@ def project_pulse(connection: sqlite3.Connection, project_id: int) -> dict[str, 
     roots = build_forest(connection, project_id)
     overall, done, total = overall_progress(roots)
     branches = branch_summaries(roots)
-    branch_assets, asset_total, category_assets = asset_counts(connection, project_id)
+    asset_total, category_assets, node_assets = asset_counts(connection, project_id)
+    branch_assets: dict[str, int] = {}
+    for root in roots:
+        for branch in (root["children"] if root["children"] else [root]):
+            descendant_ids = {int(node["id"]) for node in flatten_nodes([branch])}
+            explicit = sum(node_assets.get(node_id, 0) for node_id in descendant_ids)
+            legacy = sum(
+                category_assets.get(category, 0)
+                for category in BRANCH_ASSET_CATEGORIES.get(branch["title"], set())
+            )
+            branch_assets[branch["title"]] = explicit + legacy
     for branch in branches:
         branch["asset_count"] = branch_assets.get(branch["title"], 0)
     milestones = []
@@ -400,6 +419,24 @@ def project_pulse(connection: sqlite3.Connection, project_id: int) -> dict[str, 
         "branches": branches,
         "asset_total": asset_total,
         "asset_categories": category_assets,
+        "node_assets": node_assets,
         "milestones": milestones,
         "roots": roots,
     }
+
+
+def subtask_choices(connection: sqlite3.Connection, project_id: int) -> list[dict[str, Any]]:
+    """Leaf tasks available as an asset's workflow destination."""
+
+    rows = connection.execute(
+        """
+        SELECT n.id, n.title, n.owner_role, p.title AS branch_title, p.color AS branch_color
+        FROM workflow_nodes n
+        JOIN workflow_nodes p ON p.id = n.parent_id
+        WHERE n.project_id = ? AND n.parent_id IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM workflow_nodes c WHERE c.parent_id = n.id)
+        ORDER BY p.sort_order ASC, n.sort_order ASC, n.id ASC
+        """,
+        (project_id,),
+    ).fetchall()
+    return [dict(row) for row in rows]

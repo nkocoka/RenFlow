@@ -16,6 +16,7 @@
     </div>
     <h1>{{ resource.title }}</h1>
     <p>{{ resource.description or '这份资源还没有补充描述。' }}</p>
+    <div class="detail-task-link">{{ icon('branch', 14) }} 所属子任务：<b>{{ resource.workflow_task_title or '未关联' }}</b></div>
     <div class="detail-byline">
       {{ avatar(resource.creator_name or '未知', resource.creator_color or '#7A7F78', 26, resource.creator_role or '', ('/files/avatars/' ~ resource.creator_id) if resource.creator_avatar_path else '') }}
       <span>由 <b>{{ resource.creator_name or '未知' }}</b> 创建</span>

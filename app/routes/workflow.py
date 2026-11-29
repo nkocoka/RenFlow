@@ -115,7 +115,9 @@ def workflow_page(request: Request):
         nodes = load_nodes(connection, project["id"])
         tree = tree_layout(nodes, width=1240)
         pulse = project_pulse(connection, project["id"])
-        attach_tree_assets(tree, pulse["branches"], pulse["asset_categories"])
+        attach_tree_assets(
+                tree, pulse["branches"], pulse["asset_categories"], pulse.get("node_assets")
+            )
         choices = node_choices(tree["roots"])
         task_rows = []
         for node in tree["nodes"]:
@@ -262,12 +264,20 @@ def create_node(
             project["id"],
             auth.user["id"],
             "workflow",
-            f"新增流程节点「{fields['title']}」· {TASK_STATUSES[fields['status']]['label']}",
+            f"新增{'子任务' if fields['parent_id'] is not None else '流程节点'}「{fields['title']}」"
+            f" · {TASK_STATUSES[fields['status']]['label']}",
             "workflow",
             node_id,
         )
         connection.commit()
-    return JSONResponse({"ok": True, "node_id": node_id, "message": "流程节点已创建。", "redirect_url": "/workflow"})
+    return JSONResponse(
+        {
+            "ok": True,
+            "node_id": node_id,
+            "message": "子任务已创建。" if fields["parent_id"] is not None else "流程节点已创建。",
+            "redirect_url": "/workflow",
+        }
+    )
 
 
 @router.post("/api/workflow/nodes/{node_id}")

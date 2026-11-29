@@ -78,3 +78,7 @@ First public, runnable release.
 
 - Super administrators can permanently delete a project; the operation cascades resources, builds, workflow nodes, comments, ratings and stored files.
 - Deactivated accounts can be permanently deleted; active accounts must be disabled first, and self/last-super-admin deletion is blocked.
+
+- Added explicit subtask creation entry points on the workflow header, task ledger and each branch card; the drawer pre-selects the chosen branch as parent.
+
+- Assets can now be linked to a leaf workflow subtask during upload; the selected task is shown on the resource detail and contributes directly to the task/branch asset counts.

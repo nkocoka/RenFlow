@@ -7,7 +7,7 @@ from fastapi import APIRouter, Request
 from ..database import db
 from ..project_template import template_label
 from ..services import get_activities, get_builds, get_resources, project_metrics
-from ..tree import attach_tree_assets, load_nodes, project_pulse, tree_layout
+from ..tree import attach_tree_assets, load_nodes, project_pulse, subtask_choices, tree_layout
 from ..web import render, require_project
 
 router = APIRouter()
@@ -21,10 +21,13 @@ def dashboard(request: Request):
         metrics = project_metrics(connection, project["id"])
         pulse = project_pulse(connection, project["id"])
         tree = tree_layout(load_nodes(connection, project["id"]), width=1160)
-        attach_tree_assets(tree, pulse["branches"], pulse["asset_categories"])
+        attach_tree_assets(
+                tree, pulse["branches"], pulse["asset_categories"], pulse.get("node_assets")
+            )
         activities = get_activities(connection, project["id"], limit=7)
         latest_resources = get_resources(connection, project["id"], sort="updated", limit=4)
         builds = get_builds(connection, project["id"])
+        workflow_tasks = subtask_choices(connection, project["id"])
         team_count = connection.execute("SELECT COUNT(*) FROM users WHERE is_active = 1").fetchone()[0]
         team_members = [
             dict(row)
@@ -56,6 +59,7 @@ def dashboard(request: Request):
         latest_resources=latest_resources,
         builds=builds[:2],
         latest_build=latest_build,
+        workflow_tasks=workflow_tasks,
         team_count=team_count,
         team_members=team_members,
         comment_count=comment_count,

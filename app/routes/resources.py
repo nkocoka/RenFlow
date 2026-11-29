@@ -23,6 +23,7 @@ from ..services import (
     get_versions,
     log_activity,
 )
+from ..tree import subtask_choices
 from ..uploads import save_resource_file
 from ..web import (
     render,
@@ -93,6 +94,7 @@ def resources_page(
             ).fetchall()
         }
         total = sum(category_counts.values())
+        workflow_tasks = subtask_choices(connection, project["id"])
     return render(
         request,
         "resources.html",
@@ -104,6 +106,7 @@ def resources_page(
         selected_status=status,
         selected_sort=sort,
         category_counts=category_counts,
+        workflow_tasks=workflow_tasks,
         status_counts=status_counts,
         total=total,
     )
@@ -145,6 +148,7 @@ def create_resource(
     changelog: str = Form(""),
     description: str = Form(""),
     status: str = Form("待审核"),
+    workflow_node_id: str = Form(""),
     file: UploadFile | None = File(None),
     _: None = Depends(csrf_header),
 ):
@@ -168,16 +172,46 @@ def create_resource(
     version = _validate_version(version)
     if not changelog:
         raise HTTPException(status_code=400, detail="请填写本版本的变更说明。")
-    stored = save_resource_file(file, request.app.state.settings, category)
     settings = request.app.state.settings
+    task_id: int | None = None
+    task_title = ""
+    if workflow_node_id.strip():
+        try:
+            task_id = int(workflow_node_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail="请选择有效的子任务。") from exc
+        with db(settings) as connection:
+            task = connection.execute(
+                """
+                SELECT n.id, n.title FROM workflow_nodes n
+                WHERE n.id = ? AND n.project_id = ? AND n.parent_id IS NOT NULL
+                  AND NOT EXISTS (SELECT 1 FROM workflow_nodes c WHERE c.parent_id = n.id)
+                """,
+                (task_id, project["id"]),
+            ).fetchone()
+        if task is None:
+            raise HTTPException(status_code=400, detail="请选择当前项目中的有效子任务。")
+        task_title = task["title"]
+    stored = save_resource_file(file, settings, category)
     try:
         with db(settings) as connection:
             cursor = connection.execute(
                 """
-                INSERT INTO resources (project_id, title, description, category, status, created_by, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO resources (project_id, title, description, category, status,
+                    created_by, workflow_node_id, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
-                (project["id"], title, description, category, status, auth.user["id"], iso(), iso()),
+                (
+                    project["id"],
+                    title,
+                    description,
+                    category,
+                    status,
+                    auth.user["id"],
+                    task_id,
+                    iso(),
+                    iso(),
+                ),
             )
             resource_id = int(cursor.lastrowid)
             connection.execute(
@@ -203,7 +237,7 @@ def create_resource(
                 project["id"],
                 auth.user["id"],
                 "upload",
-                f"上传了《{title}》{version}",
+                f"上传了《{title}》{version}" + (f" · 子任务「{task_title}」" if task_title else ""),
                 "resource",
                 resource_id,
             )

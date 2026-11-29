@@ -68,6 +68,7 @@ CREATE TABLE IF NOT EXISTS resources (
     category TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT '待审核',
     created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    workflow_node_id INTEGER REFERENCES workflow_nodes(id) ON DELETE SET NULL,
     is_deleted INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
@@ -274,6 +275,18 @@ def _ensure_user_columns(connection: sqlite3.Connection) -> None:
         connection.execute("ALTER TABLE users ADD COLUMN avatar_path TEXT")
 
 
+def _ensure_resource_columns(connection: sqlite3.Connection) -> None:
+    columns = {row["name"] for row in connection.execute("PRAGMA table_info(resources)").fetchall()}
+    if "workflow_node_id" not in columns:
+        connection.execute(
+            "ALTER TABLE resources ADD COLUMN workflow_node_id INTEGER "
+            "REFERENCES workflow_nodes(id) ON DELETE SET NULL"
+        )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS idx_resources_workflow_node ON resources(workflow_node_id)"
+    )
+
+
 def _migrate_workflow_roles(connection: sqlite3.Connection) -> None:
     connection.execute("UPDATE workflow_nodes SET owner_role = '制作人' WHERE owner_role IN ('发行', '主创')")
     connection.execute(
@@ -313,6 +326,7 @@ def init_db(settings: Settings) -> None:
         connection.executescript(SCHEMA)
         _migrate_roles(connection)
         _ensure_user_columns(connection)
+        _ensure_resource_columns(connection)
         _migrate_workflow_roles(connection)
 
 

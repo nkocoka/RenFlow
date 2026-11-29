@@ -217,6 +217,14 @@ def test_pages(admin_client):
 
 
 def test_creator_uploads_resource_and_version(creator_client):
+    with db(creator_client.app.state.settings) as connection:
+        leaf = connection.execute(
+            "SELECT n.id, n.title FROM workflow_nodes n "
+            "WHERE n.project_id = 1 AND n.parent_id IS NOT NULL "
+            "AND NOT EXISTS (SELECT 1 FROM workflow_nodes c WHERE c.parent_id = n.id) "
+            "ORDER BY n.sort_order ASC LIMIT 1"
+        ).fetchone()
+        assert leaf is not None
     csrf = csrf_from(creator_client)
     response = creator_client.post(
         "/api/resources",
@@ -228,13 +236,29 @@ def test_creator_uploads_resource_and_version(creator_client):
             "changelog": "基础立绘。",
             "description": "测试资源。",
             "status": "待审核",
+            "workflow_node_id": str(leaf["id"]),
         },
         files={"file": ("character_01.psd", b"test-psd-content", "image/vnd.adobe.photoshop")},
         follow_redirects=False,
     )
     assert response.status_code == 200, response.text
     resource_id = response.json()["resource_id"]
-    assert "character_01_base" in creator_client.get(f"/resources/{resource_id}").text
+    detail = creator_client.get(f"/resources/{resource_id}")
+    assert "character_01_base" in detail.text
+    assert "所属子任务" in detail.text
+    assert leaf["title"] in detail.text
+    with db(creator_client.app.state.settings) as connection:
+        stored_task = connection.execute(
+            "SELECT workflow_node_id FROM resources WHERE id = ?", (resource_id,)
+        ).fetchone()["workflow_node_id"]
+    assert stored_task == leaf["id"]
+    library = creator_client.get("/resources")
+    assert 'name="workflow_node_id"' in library.text
+    assert leaf["title"] in library.text
+    with db(creator_client.app.state.settings) as connection:
+        from app.tree import project_pulse
+
+        assert project_pulse(connection, 1)["node_assets"].get(leaf["id"]) == 1
 
     csrf = csrf_from(creator_client)
     version_response = creator_client.post(
@@ -355,6 +379,55 @@ def test_workflow_page_is_role_limited(writer_client):
     assert "保存子任务" in page.text
     assert "现有资产" in page.text
     assert "子任务" in page.text
+
+
+def test_producer_can_create_a_subtask_under_a_branch(creator_client):
+    settings = creator_client.app.state.settings
+    with db(settings) as connection:
+        project_id = connection.execute(
+            "SELECT id FROM projects WHERE archived = 0 ORDER BY id ASC LIMIT 1"
+        ).fetchone()["id"]
+        branch = connection.execute(
+            "SELECT n.id, n.title, n.color FROM workflow_nodes n "
+            "WHERE n.project_id = ? AND n.parent_id IN "
+            "(SELECT id FROM workflow_nodes WHERE project_id = ? AND parent_id IS NULL) "
+            "ORDER BY n.sort_order ASC LIMIT 1",
+            (project_id, project_id),
+        ).fetchone()
+        assert branch is not None
+    csrf = csrf_from(creator_client)
+    created = creator_client.post(
+        "/api/workflow/nodes",
+        headers={"X-CSRF-Token": csrf},
+        data={
+            "title": "新增子任务测试",
+            "description": "验证子任务可以挂到主分支下。",
+            "parent_id": branch["id"],
+            "status": "planned",
+            "progress": 0,
+            "weight": 1,
+            "owner_role": "美术",
+            "due_date": "",
+            "color": branch["color"],
+        },
+    )
+    assert created.status_code == 200, created.text
+    node_id = created.json()["node_id"]
+    with db(settings) as connection:
+        row = connection.execute(
+            "SELECT parent_id, project_id FROM workflow_nodes WHERE id = ?", (node_id,)
+        ).fetchone()
+        assert row["parent_id"] == branch["id"]
+        assert row["project_id"] == project_id
+    page = creator_client.get("/workflow")
+    assert "新增子任务" in page.text
+    assert f'data-new-subtask="{branch["id"]}"' in page.text
+
+    deleted = creator_client.post(
+        f"/api/workflow/nodes/{node_id}/delete",
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert deleted.status_code == 200, deleted.text
 
 
 def test_branch_management_is_producer_only(artist_client, creator_client):
