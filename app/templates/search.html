@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% from "macros.html" import resource_card, status_badge, avatar, stars with context %}
+{% block title %}搜索 · RenFlow{% endblock %}
+{% block content %}
+<header class="search-masthead reveal">
+  <span class="eyebrow">SEARCH THE WORKSPACE</span>
+  <h1>搜索</h1>
+  <form class="search-hero-form" action="/search" method="get">
+    {{ icon('search', 22) }}
+    <input type="search" name="q" value="{{ q }}" placeholder="搜索资源、构建、任务…" autofocus>
+    <button class="button button-primary" type="submit">搜索</button>
+  </form>
+  {% if q %}<p class="search-summary">在 <b>{{ project.name }}</b> 中找到 <b>{{ total }}</b> 条与「{{ q }}」相关的结果。</p>{% endif %}
+</header>
+
+{% if q %}
+  {% if total %}
+  <div class="search-results">
+    {% if resources %}
+    <section class="search-group reveal">
+      <header><span class="eyebrow">ASSETS</span><h2>资源 <span>{{ resources|length }}</span></h2></header>
+      <div class="resource-grid resource-grid-compact">
+        {% for resource in resources %}{{ resource_card(resource) }}{% endfor %}
+      </div>
+    </section>
+    {% endif %}
+    {% if builds %}
+    <section class="search-group reveal">
+      <header><span class="eyebrow">BUILDS</span><h2>构建 <span>{{ builds|length }}</span></h2></header>
+      <div class="search-list">
+        {% for build in builds %}
+        <a class="search-list-item" href="/builds/{{ build.id }}">
+          <span class="search-item-icon">{{ icon('play', 18) }}</span>
+          <div><b>{{ build.name }}</b><span>构建版本：{{ build.version }} · {{ build.created_at|datelabel }}</span></div>
+          {{ status_badge(build.status, 'build') }}
+          <span>{{ icon('chevron-right', 16) }}</span>
+        </a>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
+    {% if tasks %}
+    <section class="search-group reveal">
+      <header><span class="eyebrow">WORKFLOW</span><h2>任务 <span>{{ tasks|length }}</span></h2></header>
+      <div class="search-list">
+        {% for task in tasks %}
+        <a class="search-list-item" href="/workflow?node={{ task.id }}">
+          <span class="search-item-icon" style="color:{{ task.color }}">{{ icon('branch', 18) }}</span>
+          <div><b>{{ task.title }}</b><span>{{ task.owner_role }} · {{ task.progress }}%</span></div>
+          <span class="status-badge" data-status="{{ task_statuses.get(task.status, {}).get('label', task.status) }}"><i></i>{{ task_statuses.get(task.status, {}).get('label', task.status) }}</span>
+          <span>{{ icon('chevron-right', 16) }}</span>
+        </a>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
+  </div>
+  {% else %}
+  <div class="empty-state search-empty">
+    <div class="empty-icon">{{ icon('search', 28) }}</div>
+    <h3>没有找到「{{ q }}」</h3>
+    <p>试试资源名称、版本号，或者负责人。也可以从最近的资源重新开始。</p>
+    <a class="button button-secondary" href="/resources">浏览资源库</a>
+  </div>
+  {% endif %}
+{% else %}
+<section class="search-suggestions reveal">
+  <div class="search-suggestion-card"><span>{{ icon('layers', 22) }}</span><h3>在资源里找</h3><p>立绘、剧本、音频、UI，所有版本都可搜索。</p><a href="/resources">打开资源库 {{ icon('arrow-right', 14) }}</a></div>
+  <div class="search-suggestion-card"><span>{{ icon('play', 22) }}</span><h3>在构建里找</h3><p>按版本号定位构建并启动试玩。</p><a href="/builds">打开构建 {{ icon('arrow-right', 14) }}</a></div>
+  <div class="search-suggestion-card"><span>{{ icon('branch', 22) }}</span><h3>在任务里找</h3><p>定位具体流程节点和负责人，看看下一步是什么。</p><a href="/workflow">打开工作流 {{ icon('arrow-right', 14) }}</a></div>
+</section>
+{% endif %}
+{% endblock %}

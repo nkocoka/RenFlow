@@ -1,0 +1,58 @@
+{% from "macros.html" import csrf_field with context %}
+<div class="modal" id="buildUploadModal" hidden>
+  <div class="modal-backdrop" data-close-modal></div>
+  <div class="modal-card modal-lg" role="dialog" aria-modal="true" aria-labelledby="buildModalTitle">
+    <div class="modal-head">
+      <div>
+        <span class="eyebrow">NEW BUILD</span>
+        <h2 id="buildModalTitle">发布 Ren'Py Web 构建</h2>
+        <p>上传 Ren'Py Web 导出的完整 ZIP。系统校验入口后提供浏览器试玩。</p>
+      </div>
+      <button class="icon-button" type="button" data-close-modal aria-label="关闭">{{ icon('close', 20) }}</button>
+    </div>
+    <form class="modal-body form-stack" action="/api/builds" method="post" enctype="multipart/form-data" data-ajax-form>
+      {{ csrf_field() }}
+      <div class="form-grid two">
+        <label class="field">
+          <span>构建名称 <i>*</i></span>
+          <input type="text" name="name" maxlength="80" placeholder="例如：演示项目 Web 构建" required>
+        </label>
+        <label class="field">
+          <span>构建版本（自定义） <i>*</i></span>
+          <input type="text" name="version" maxlength="40" placeholder="例如：0.9.0 / 0.2-beta / 内测版" required>
+        </label>
+      </div>
+      <div class="form-grid two">
+        <label class="field">
+          <span>构建状态</span>
+          <select name="status">
+            {% for status in build_statuses %}<option value="{{ status }}" {% if status == '测试中' %}selected{% endif %}>{{ status }}</option>{% endfor %}
+          </select>
+        </label>
+        <div class="field">
+          <span>运行时提示</span>
+          <div class="inline-note">{{ icon('info', 14) }} 构建以沙箱 iframe 运行；仅上传可信构建。</div>
+        </div>
+      </div>
+      <label class="field">
+        <span>版本说明</span>
+        <textarea name="notes" rows="4" maxlength="2000" placeholder="版本说明、已知问题与测试范围。"></textarea>
+      </label>
+      <div class="field">
+        <span>Web 构建 ZIP <i>*</i></span>
+        <label class="dropzone dropzone-build" data-dropzone>
+          <input type="file" name="file" required accept=".zip,application/zip" data-file-input>
+          <span class="dropzone-icon">{{ icon('archive', 22) }}</span>
+          <span class="dropzone-copy">
+            <b data-file-label>拖入 .zip 构建，或点击选择</b>
+            <small>压缩包内需包含 index.html · 最大 {{ max_build_mb|default(512) }} MB</small>
+          </span>
+        </label>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="button button-ghost" data-close-modal>取消</button>
+        <button type="submit" class="button button-primary">{{ icon('play', 17) }} 上传构建</button>
+      </div>
+    </form>
+  </div>
+</div>

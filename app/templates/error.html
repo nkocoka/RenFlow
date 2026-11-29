@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="author" content="{{ app_author }}">
+  <title>{{ page_title }}</title>
+  <link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/app.css?v={{ app_version }}">
+</head>
+<body class="error-body{% if brand_icon %} has-custom-brand{% endif %}"{% if brand_icon %} style="--brand-icon: url('{{ brand_icon_url }}')"{% endif %}>
+  <div class="error-art" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+  <main class="error-card">
+    <a class="login-brand error-brand" href="/dashboard">
+      <span class="brand-mark brand-mark-sm"><span class="brand-plane plane-a"></span><span class="brand-plane plane-b"></span><span class="brand-plane plane-c"></span></span>
+      <span class="brand-text"><strong>{{ app_name }}</strong><small>{{ app_tagline }}</small></span>
+    </a>
+    <span class="error-code">{{ status_code }}</span>
+    <h1>{{ error_title }}</h1>
+    <p>{{ error_message }}</p>
+    <div class="error-actions">
+      <a class="button button-primary" href="{{ '/dashboard' if user else '/login' }}">{{ icon('arrow-right', 16, 'rotate-180') }} {{ '返回看板' if user else '返回登录' }}</a>
+      <button class="button button-ghost" type="button" onclick="history.back()">回到上一页</button>
+    </div>
+  </main>
+</body>
+</html>

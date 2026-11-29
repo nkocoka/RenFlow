@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="{{ app_author }}">
+  <meta name="theme-color" content="#050C0B">
+  <title>{{ build.name }} · 试玩 · RenFlow</title>
+  <link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/app.css?v={{ app_version }}">
+</head>
+<body class="player-body{% if brand_icon %} has-custom-brand{% endif %}"{% if brand_icon %} style="--brand-icon: url('{{ brand_icon_url }}')"{% endif %}>
+<header class="player-bar">
+  <div class="player-left">
+    <a class="player-back" href="/builds/{{ build.id }}" aria-label="返回构建详情">{{ icon('arrow-right', 18, 'rotate-180') }}</a>
+    <a class="player-brand" href="/dashboard">
+      <span class="brand-mark brand-mark-sm"><span class="brand-plane plane-a"></span><span class="brand-plane plane-b"></span><span class="brand-plane plane-c"></span></span>
+      <span>{{ app_name }}</span>
+    </a>
+    <span class="player-divider"></span>
+    <div class="player-title">
+      <b>{{ build.name }}</b>
+      <span>构建版本：{{ build.version }}</span>
+    </div>
+  </div>
+  <div class="player-center"><span class="player-live"><i></i> 构建版本：{{ build.version }}</span></div>
+  <div class="player-actions">
+    <span class="player-status">{{ build.status }}</span>
+    <button class="player-button" type="button" data-player-reload title="重新载入">{{ icon('refresh', 17) }}</button>
+    <a class="player-button" href="{{ play_url }}" target="_blank" rel="noopener" title="新窗口打开">{{ icon('external', 17) }}</a>
+    <button class="player-button" type="button" data-player-fullscreen title="全屏">{{ icon('fullscreen', 17) }}</button>
+    <a class="player-button player-close" href="/builds" title="退出试玩">{{ icon('close', 18) }}</a>
+  </div>
+</header>
+<div class="player-stage">
+  <div class="player-loading" data-player-loading>
+    <div class="loading-mark"><span></span><span></span><span></span></div>
+    <p>正在启动 Web 构建…</p>
+    <small>{{ build.version }} · {{ build.file_name }}</small>
+  </div>
+  <iframe
+    id="gameFrame"
+    src="{{ play_url }}"
+    title="{{ build.name }} 在线试玩"
+    allow="fullscreen; autoplay; gamepad; clipboard-read; clipboard-write"
+    sandbox="allow-scripts allow-same-origin allow-pointer-lock allow-forms allow-modals allow-downloads allow-popups"
+    data-player-frame></iframe>
+</div>
+<footer class="player-footer">
+  <span>{{ icon('shield', 12) }} 沙箱 iframe</span>
+  <span>{{ build.file_size|filesize }} · {{ build.entry_path }}</span>
+</footer>
+<script src="/static/js/app.js?v={{ app_version }}"></script>
+<script>
+(() => {
+  const frame = document.querySelector('[data-player-frame]');
+  const loading = document.querySelector('[data-player-loading]');
+  frame.addEventListener('load', () => {
+    setTimeout(() => loading.classList.add('hidden'), 350);
+  });
+  document.querySelector('[data-player-reload]').addEventListener('click', () => {
+    loading.classList.remove('hidden');
+    frame.src = frame.src;
+  });
+  document.querySelector('[data-player-fullscreen]').addEventListener('click', async () => {
+    const stage = document.querySelector('.player-stage');
+    try {
+      if (!document.fullscreenElement) await stage.requestFullscreen();
+      else await document.exitFullscreen();
+    } catch (e) {
+      window.dispatchEvent(new CustomEvent('renflow:toast', { detail: { message: '浏览器阻止了全屏，请从构建画面内操作。', type: 'error' } }));
+    }
+  });
+})();
+</script>
+</body>
+</html>

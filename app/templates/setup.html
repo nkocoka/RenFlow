@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="{{ app_author }}">
+  <meta name="theme-color" content="#0D1411">
+  <title>初始化 · RenFlow</title>
+  <link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/app.css?v={{ app_version }}">
+</head>
+<body class="login-body setup-body{% if brand_icon %} has-custom-brand{% endif %}"{% if brand_icon %} style="--brand-icon: url('{{ brand_icon_url }}')"{% endif %}>
+<main class="login-shell">
+  <section class="login-visual">
+    <div class="login-visual-grid"></div>
+    <a class="login-brand" href="/setup">
+      <span class="brand-mark brand-mark-lg"><span class="brand-plane plane-a"></span><span class="brand-plane plane-b"></span><span class="brand-plane plane-c"></span></span>
+      <span class="brand-text"><strong>{{ app_name }}</strong><small>{{ app_tagline }}</small></span>
+    </a>
+
+    <div class="login-copy">
+      <span class="login-system-code">RENFLOW / FIRST BOOT</span>
+      <div class="login-display">{{ login_title }}</div>
+      <div class="login-display-sub">{{ login_subtitle }}</div>
+      <div class="login-spec-grid">
+        <div><span>STEP</span><b>01 / 01</b></div>
+        <div><span>ACCOUNT</span><b>SUPER ADMIN</b></div>
+        <div><span>AUTHOR</span><b>{{ app_author }}</b></div>
+        <div><span>STATUS</span><b>UNINITIALIZED</b></div>
+      </div>
+    </div>
+
+    <div class="login-tree" aria-hidden="true">
+      <div class="login-tree-label"><span>INITIALIZATION SEQUENCE</span><span>REV.02</span></div>
+      <svg viewBox="0 0 760 340" preserveAspectRatio="xMidYMid meet">
+        <g fill="none" stroke-linecap="round">
+          <path d="M510 10V120H142" stroke="#4B7BFF" stroke-width="1.8" opacity=".9"/>
+          <path d="M510 120H620" stroke="#55A878" stroke-width="1.8"/>
+          <path d="M142 120V220" stroke="#F26B3A" stroke-width="1.5"/>
+          <path d="M620 120V220" stroke="#55A878" stroke-width="1.5"/>
+          <path d="M34 220H250" stroke="#F26B3A" stroke-width="1.2" opacity=".8"/>
+          <path d="M536 220H704" stroke="#55A878" stroke-width="1.2" opacity=".8"/>
+          <path d="M34 220V282M142 220V282M250 220V282" stroke="#F26B3A" stroke-width="1.1" opacity=".7"/>
+          <path d="M536 220V282M620 220V282M704 220V282" stroke="#55A878" stroke-width="1.1" opacity=".7"/>
+        </g>
+        <g>
+          <circle cx="510" cy="10" r="4.5" fill="#F4F6F3"/>
+          <circle cx="510" cy="120" r="3.5" fill="#4B7BFF"/>
+          <circle cx="142" cy="120" r="3" fill="#F26B3A"/>
+          <circle cx="620" cy="120" r="3" fill="#55A878"/>
+          <circle cx="142" cy="220" r="3" fill="#F26B3A"/>
+          <circle cx="620" cy="220" r="3" fill="#55A878"/>
+          <g fill="#F4F6F3" opacity=".55" font-family="'Cascadia Mono','Consolas',monospace" font-size="11.5" letter-spacing="1" text-anchor="middle">
+            <text x="34" y="312">SCRIPT</text>
+            <text x="142" y="306">ASSET</text>
+            <text x="250" y="312">SCENE</text>
+            <text x="536" y="306">BUILD</text>
+            <text x="620" y="312">QA</text>
+            <text x="704" y="312">RELEASE</text>
+          </g>
+        </g>
+      </svg>
+    </div>
+
+    <div class="login-visual-footer">
+      <span>RENFLOW</span>
+      <span>v{{ app_version }}</span>
+    </div>
+  </section>
+
+  <section class="login-panel">
+    <div class="login-panel-inner setup-panel-inner">
+      <a class="login-mobile-brand" href="/setup">
+        <span class="brand-mark brand-mark-sm"><span class="brand-plane plane-a"></span><span class="brand-plane plane-b"></span><span class="brand-plane plane-c"></span></span>
+        <span class="brand-text"><strong>{{ app_name }}</strong><small>{{ app_tagline }}</small></span>
+      </a>
+      <div class="login-kicker"><span></span> INITIALIZE / SUPER ADMIN</div>
+      <h2>初始化系统</h2>
+      <p class="login-sub">创建唯一的超级管理员账户。密码至少 10 位，并同时包含字母和数字。</p>
+
+      {% if error %}
+      <div class="form-alert" role="alert">{{ icon('warning', 17) }}<span>{{ error }}</span></div>
+      {% endif %}
+
+      <form method="post" action="/setup" class="login-form setup-form">
+        <input type="hidden" name="setup_token" value="{{ setup_token }}">
+        <div class="form-grid two">
+          <label class="field">
+            <span>显示名称</span>
+            <input type="text" name="display_name" maxlength="40" value="{{ form.get('display_name', '') }}" placeholder="系统管理员" required autofocus>
+          </label>
+          <label class="field">
+            <span>账户名</span>
+            <input type="text" name="username" maxlength="24" pattern="[A-Za-z0-9_]{3,24}" value="{{ form.get('username', '') }}" placeholder="admin" autocomplete="username" required>
+          </label>
+        </div>
+        <label class="field">
+          <span>邮箱</span>
+          <input type="email" name="email" value="{{ form.get('email', '') }}" placeholder="admin@example.com" autocomplete="email" required>
+        </label>
+        <div class="form-grid two">
+          <label class="field">
+            <span>密码</span>
+            <input type="password" name="password" minlength="10" autocomplete="new-password" required>
+          </label>
+          <label class="field">
+            <span>确认密码</span>
+            <input type="password" name="confirm_password" minlength="10" autocomplete="new-password" required>
+          </label>
+        </div>
+        <button class="button button-primary button-login" type="submit">
+          <span>创建超级管理员</span>{{ icon('arrow-right', 19) }}
+        </button>
+      </form>
+
+      <div class="setup-meta">
+        <span>ACCOUNT SCOPE / SYSTEM</span>
+        <span>ONE-TIME INITIALIZATION</span>
+      </div>
+
+      <footer class="login-footer">
+        <span>{{ app_name }}</span>
+        <span>v{{ app_version }}</span>
+      </footer>
+    </div>
+  </section>
+</main>
+{% include "partials/repo_float.html" %}
+<script src="/static/js/app.js?v={{ app_version }}"></script>
+</body>
+</html>

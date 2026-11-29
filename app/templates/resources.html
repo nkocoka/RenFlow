@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% from "macros.html" import resource_card, empty_state, csrf_field with context %}
+{% block title %}资源库 · {{ project.name }} · RenFlow{% endblock %}
+{% block content %}
+<header class="page-masthead reveal">
+  <div>
+    <span class="eyebrow">ASSET LIBRARY / VERSIONED</span>
+    <h1>资源库<span class="masthead-count">{{ total }}</span></h1>
+    <p>资源与版本记录。</p>
+  </div>
+  <div class="masthead-actions">
+    {% if auth.can('upload_resource') %}
+    <button type="button" class="button button-primary" data-open-modal="resourceUploadModal">{{ icon('plus', 17) }} 上传新资源</button>
+    {% endif %}
+  </div>
+</header>
+
+<section class="library-toolbar reveal">
+  <div class="category-tabs">
+    <a class="category-tab {% if not selected_category %}active{% endif %}" href="/resources{% if selected_status %}?status={{ selected_status }}{% endif %}">全部 <span>{{ total }}</span></a>
+    {% for category in categories %}
+    <a class="category-tab {% if selected_category == category.name %}active{% endif %}"
+       href="/resources?category={{ category.name }}{% if selected_status %}&status={{ selected_status }}{% endif %}" style="--cat-color: {{ category.color }}">
+      <i></i>{{ category.name }} <span>{{ category_counts.get(category.name, 0) }}</span>
+    </a>
+    {% endfor %}
+  </div>
+  <form class="filter-bar" method="get" action="/resources" data-filter-form>
+    {% if selected_category %}<input type="hidden" name="category" value="{{ selected_category }}">{% endif %}
+    <label class="filter-search">
+      {{ icon('search', 16) }}
+      <input type="search" name="q" value="{{ q }}" placeholder="搜索资源名称或描述">
+    </label>
+    <label class="filter-select">
+      {{ icon('filter', 15) }}
+      <select name="status" data-auto-submit>
+        <option value="">全部状态</option>
+        {% for status in resource_statuses %}<option value="{{ status }}" {% if selected_status == status %}selected{% endif %}>{{ status }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="filter-select">
+      {{ icon('sliders', 15) }}
+      <select name="sort" data-auto-submit>
+        <option value="updated" {% if selected_sort == 'updated' %}selected{% endif %}>最近更新</option>
+        <option value="created" {% if selected_sort == 'created' %}selected{% endif %}>最新创建</option>
+        <option value="rating" {% if selected_sort == 'rating' %}selected{% endif %}>评分最高</option>
+        <option value="title" {% if selected_sort == 'title' %}selected{% endif %}>名称排序</option>
+      </select>
+    </label>
+    <button class="button button-secondary button-sm" type="submit">筛选</button>
+  </form>
+</section>
+
+{% if resources %}
+<section class="resource-grid resource-grid-page">
+  {% for resource in resources %}
+  {{ resource_card(resource) }}
+  {% endfor %}
+</section>
+<div class="library-footnote">
+  <span>{{ resources|length }} 份资源 · 共 {{ total }} 份项目文件</span>
+  <span>版本记录不可覆盖 · 支持逐版本下载与对比</span>
+</div>
+{% else %}
+  {{ empty_state('没有找到匹配的资源', '换一个分类或关键词试试，或者上传一份新的项目文件。', 'layers', '<button class="button button-primary" type="button" data-open-modal="resourceUploadModal">上传资源</button>' if auth.can('upload_resource') else '') }}
+{% endif %}
+{% endblock %}
+
+{% block modals %}
+{% if auth.can('upload_resource') %}{% include "partials/upload_resource_modal.html" %}{% endif %}
+{% endblock %}

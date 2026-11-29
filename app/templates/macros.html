@@ -1,0 +1,169 @@
+{% macro csrf_field() -%}
+<input type="hidden" name="csrf_token" value="{{ csrf or '' }}">
+{%- endmacro %}
+
+{% macro avatar(name, color='#2557E0', size=36, role='', image_url='') -%}
+<span class="avatar" style="--avatar-color: {{ color }}; --avatar-size: {{ size }}px;" title="{{ name }}">{% if image_url %}<img src="{{ image_url }}" alt="{{ name }}">{% else %}{{ name|initials }}{% endif %}</span>
+{%- endmacro %}
+
+{% macro role_badge(role) -%}
+{% set meta = role_meta.get(role, {'label': role, 'color': '#7A7F78'}) %}
+<span class="role-badge" style="--role-color: {{ meta.color }}"><i></i>{{ meta.label }}</span>
+{%- endmacro %}
+
+{% macro status_badge(status, kind='resource') -%}
+<span class="status-badge" data-status="{{ status }}" data-kind="{{ kind }}"><i></i>{{ status }}</span>
+{%- endmacro %}
+
+{% macro category_badge(category) -%}
+{% set meta = category_map.get(category, {'color': '#7A7F78', 'icon': 'file'}) %}
+<span class="category-badge" style="--cat-color: {{ meta.color }}">{{ icon(meta.icon, 13) }}{{ category }}</span>
+{%- endmacro %}
+
+{% macro stars(value, count=0, size='sm', show_digits=true) -%}
+{% set rounded = value|float|round(0, 'common')|int %}
+<span class="stars stars-{{ size }}" aria-label="{{ '%.1f'|format(value|float) }} 星">
+  {% for i in range(1, 6) %}<span class="star {% if i <= rounded %}filled{% endif %}">★</span>{% endfor %}
+  {% if show_digits %}<b>{{ '%.1f'|format(value|float) }}</b>{% endif %}
+  {% if count %}<em>({{ count }})</em>{% endif %}
+</span>
+{%- endmacro %}
+
+{% macro resource_cover(resource, klass='') -%}
+<div class="asset-cover {{ klass }}" data-category="{{ resource.category }}">
+  {% if resource.latest_mime and resource.latest_mime.startswith('image/') %}
+    <img src="/files/versions/{{ resource.latest_version_id }}" alt="{{ resource.title }}" loading="lazy">
+  {% else %}
+    {% set meta = category_map.get(resource.category, {'color': '#2557E0', 'icon': 'file'}) %}
+    <div class="cover-fallback" style="--cover-color: {{ meta.color }}">
+      <div class="cover-lines"></div>
+      <div class="cover-icon">{{ icon(meta.icon, 34) }}</div>
+      <span>{{ resource.category }}</span>
+    </div>
+  {% endif %}
+  <div class="cover-shade"></div>
+  <div class="cover-top">
+    {{ status_badge(resource.status) }}
+    <span class="version-chip">v{{ resource.latest_version or '—' }}</span>
+  </div>
+  <div class="cover-hover">{{ icon('eye', 18) }} 查看详情</div>
+</div>
+{%- endmacro %}
+
+{% macro resource_card(resource) -%}
+<a class="resource-card reveal" href="/resources/{{ resource.id }}">
+  {{ resource_cover(resource) }}
+  <div class="resource-card-body">
+    <div class="resource-card-kicker">
+      {{ category_badge(resource.category) }}
+      <span class="muted">{{ resource.updated_at|timeago }}</span>
+    </div>
+    <h3>{{ resource.title }}</h3>
+    <p>{{ resource.description|truncate(72, True, '…') }}</p>
+    <div class="resource-card-footer">
+      <div class="card-author">
+        {{ avatar(resource.creator_name or '未知', resource.creator_color or '#7A7F78', 24, resource.creator_role or '', ('/files/avatars/' ~ resource.creator_id) if resource.creator_avatar_path else '') }}
+        <span>{{ resource.creator_name or '未知' }}</span>
+      </div>
+      <div class="card-metrics">
+        {{ stars(resource.avg_rating, resource.rating_count, 'xs') }}
+        <span class="dot-sep"></span>
+        {{ icon('message', 13) }} {{ resource.comment_count }}
+      </div>
+    </div>
+  </div>
+</a>
+{%- endmacro %}
+
+{% macro empty_state(title, description, icon_name='layers', action_html='') -%}
+<div class="empty-state">
+  <div class="empty-icon">{{ icon(icon_name, 28) }}</div>
+  <h3>{{ title }}</h3>
+  <p>{{ description }}</p>
+  {{ action_html|safe }}
+</div>
+{%- endmacro %}
+
+{% macro tree_legend() -%}
+<div class="tree-legend">
+  <span><i class="legend-dot done"></i>已完成</span>
+  <span><i class="legend-dot active"></i>进行中</span>
+  <span><i class="legend-dot planned"></i>待开始</span>
+  <span><i class="legend-dot blocked"></i>受阻</span>
+</div>
+{%- endmacro %}
+
+{% macro workflow_tree(tree, mode='dashboard') -%}
+<svg class="workflow-svg" viewBox="0 0 {{ tree.width }} {{ tree.height }}" role="img" aria-label="项目工作流树状图">
+  <g class="tree-edges">
+    {% for edge in tree.edges %}
+    <path class="tree-edge" d="M{{ edge.parent_x }} {{ edge.parent_y }} V{{ edge.mid_y }} H{{ edge.child_x }} V{{ edge.child_y }}"
+          stroke="{{ edge.color }}" data-parent="{{ edge.parent_id }}" data-child="{{ edge.child_id }}"></path>
+    {% endfor %}
+  </g>
+  <g class="tree-nodes">
+    {% for node in tree.nodes %}
+    {% set is_leaf = node['_is_leaf'] %}
+    {% set depth = node['_depth'] %}
+    {% set x = node['_x'] %}
+    {% set y = node['_y'] %}
+    {% set color = node.color or '#2557E0' %}
+    <g class="tree-node tree-depth-{{ depth }} {{ 'is-leaf' if is_leaf else 'is-branch' }} {{ 'is-root' if depth == 0 else '' }}"
+       data-node-id="{{ node.id }}" data-mode="{{ mode }}" tabindex="0" role="button"
+       aria-label="{{ node.title }} · {{ node['_status_label'] }} · {{ node._asset_count|default(0) }} 项资产">
+      <title>{{ node.title }} · {{ node['_status_label'] }} · {{ node._asset_count|default(0) }} 项资产{% if node.description %} · {{ node.description }}{% endif %}</title>
+      <circle class="node-halo" cx="{{ x }}" cy="{{ y }}" r="{{ 26 if depth == 0 else (19 if not is_leaf else 14) }}"></circle>
+      {% if node.status == 'done' %}
+        <circle cx="{{ x }}" cy="{{ y }}" r="{{ 11 if depth == 0 else (8 if not is_leaf else 5.6) }}" fill="{{ color }}"></circle>
+        <path d="M{{ x - 3.2 }} {{ y }} l2.4 2.5 l4.2 -5" fill="none" stroke="#FFFDF8" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path>
+      {% elif node.status == 'active' %}
+        <circle class="node-pulse" cx="{{ x }}" cy="{{ y }}" r="{{ 16 if not is_leaf else 11 }}" fill="none" stroke="{{ color }}" stroke-width="1" opacity=".3"></circle>
+        <circle cx="{{ x }}" cy="{{ y }}" r="{{ 11 if depth == 0 else (8 if not is_leaf else 5.6) }}" fill="#FFFDF8" stroke="{{ color }}" stroke-width="2.6"></circle>
+        <circle cx="{{ x }}" cy="{{ y }}" r="{{ 3.2 if is_leaf else 3.8 }}" fill="{{ color }}"></circle>
+      {% elif node.status == 'blocked' %}
+        <circle cx="{{ x }}" cy="{{ y }}" r="{{ 11 if depth == 0 else (8 if not is_leaf else 5.6) }}" fill="#C44536"></circle>
+        <path d="M{{ x - 3 }} {{ y - 3 }} l6 6 M{{ x + 3 }} {{ y - 3 }} l-6 6" stroke="#FFFDF8" stroke-width="1.5" stroke-linecap="round"></path>
+      {% else %}
+        <circle cx="{{ x }}" cy="{{ y }}" r="{{ 11 if depth == 0 else (8 if not is_leaf else 5.6) }}" fill="#FFFDF8" stroke="#BDB8AC" stroke-width="2"></circle>
+      {% endif %}
+      {% if depth == 0 %}
+        <text class="tree-root-label" x="{{ x }}" y="{{ y - 23 }}" text-anchor="middle">{{ node.title|truncate(26, True, '…') }}</text>
+      {% elif is_leaf %}
+        <line x1="{{ x }}" y1="{{ y + 7 }}" x2="{{ x }}" y2="{{ y + 16 }}" stroke="{{ color }}" stroke-opacity=".45" stroke-width="1"></line>
+        {% for line in node['_lines'] %}
+        <text class="node-label" x="{{ x }}" y="{{ y + 28 + loop.index0 * 12.5 }}" text-anchor="middle">{{ line }}</text>
+        {% endfor %}
+        <text class="node-progress" x="{{ x }}" y="{{ y + 31 + node['_lines']|length * 12.5 }}" text-anchor="middle" fill="{{ node['_status_color'] }}">{{ node._asset_count|default(0) }} 项资产</text>
+      {% else %}
+        <rect class="branch-label-bg" x="{{ x - 74 }}" y="{{ y - 43 }}" width="148" height="25" rx="12.5" fill="#FFFDF8" stroke="{{ color }}" stroke-opacity=".3"></rect>
+        <text class="branch-label" x="{{ x - 62 }}" y="{{ y - 26 }}" text-anchor="start" fill="{{ color }}">{{ node.title|truncate(8, True, '…') }}</text>
+        <text class="branch-progress" x="{{ x + 62 }}" y="{{ y - 26 }}" text-anchor="end">{{ node._asset_count|default(0) }} 项</text>
+        <line x1="{{ x }}" y1="{{ y - 12 }}" x2="{{ x }}" y2="{{ y - 8 }}" stroke="{{ color }}" stroke-width="1"></line>
+      {% endif %}
+    </g>
+    {% endfor %}
+  </g>
+  {% if tree['roots']|length > 1 %}
+  <g class="tree-roots-labels">
+    {% for root in tree['roots'] %}
+    <text x="{{ root['_x'] }}" y="{{ root['_y'] - 22 }}" text-anchor="middle">{{ root.title }}</text>
+    {% endfor %}
+  </g>
+  {% endif %}
+</svg>
+{%- endmacro %}
+
+{% macro branch_progress_rows(branches) -%}
+<div class="branch-list">
+  {% for branch in branches %}
+  <div class="branch-row">
+    <span class="branch-swatch" style="background: {{ branch.color }}"></span>
+    <div class="branch-row-main">
+      <div class="branch-row-head"><b>{{ branch.title }}</b><span>{{ branch.progress }}%</span></div>
+      <div class="progress-track"><div class="progress-fill" style="width: {{ branch.progress }}%; background: {{ branch.color }}"></div></div>
+    </div>
+    <span class="branch-count">{{ branch.done_count }}/{{ branch.leaf_count }}</span>
+  </div>
+  {% endfor %}
+</div>
+{%- endmacro %}

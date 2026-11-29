@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% from "macros.html" import avatar, stars, status_badge, empty_state with context %}
+{% block title %}构建 · {{ project.name }} · RenFlow{% endblock %}
+{% block content %}
+<header class="page-masthead reveal">
+  <div>
+    <span class="eyebrow">BUILD REGISTRY / WEB</span>
+    <h1>构建<span class="masthead-count">{{ all_build_count }}</span></h1>
+    <p>管理 Ren'Py Web 构建并启动浏览器试玩。</p>
+  </div>
+  <div class="masthead-actions">
+    {% if auth.can('upload_build') %}
+    <button type="button" class="button button-primary" data-open-modal="buildUploadModal">{{ icon('upload', 17) }} 上传 Web 构建</button>
+    {% endif %}
+  </div>
+</header>
+
+{% if featured %}
+<section class="theater-hero reveal">
+  <div class="theater-copy">
+    <div class="theater-kicker"><span class="build-label">构建版本：{{ featured.version }}</span><span>{{ featured.status }}</span></div>
+    <h2>{{ featured.name }}</h2>
+    <p>{{ featured.notes|truncate(150, True, '…') }}</p>
+    <div class="theater-meta">
+      {{ status_badge(featured.status, 'build') }}
+      <span>{{ icon('play', 14) }} {{ featured.play_count }} 次试玩</span>
+      <span>{{ icon('clock', 14) }} {{ featured.created_at|timeago }}</span>
+      {{ stars(featured.avg_rating, featured.rating_count, 'xs') }}
+    </div>
+    <div class="theater-actions">
+      <a class="button button-light button-lg" href="/builds/{{ featured.id }}/play">{{ icon('play', 18) }} 启动试玩</a>
+      <a class="button button-outline-light" href="/builds/{{ featured.id }}">构建信息</a>
+    </div>
+  </div>
+  <div class="theater-screen">
+    <div class="screen-bar"><i></i><i></i><i></i><span>build://{{ project.slug }}/{{ featured.version }}</span></div>
+    <div class="screen-content">
+      <span class="screen-title">{{ project.name }}</span>
+      <span class="screen-sub">REN’PY</span>
+      <span class="screen-line">构建版本：{{ featured.version }}</span>
+      <span class="screen-play">{{ icon('play', 26) }}</span>
+    </div>
+    <div class="screen-foot"><span>{{ featured.status }}</span><span>READY</span></div>
+  </div>
+</section>
+{% endif %}
+
+<section class="build-toolbar reveal">
+  <div class="build-tabs">
+    <a class="build-tab {% if not selected_status %}active{% endif %}" href="/builds">全部 <span>{{ all_build_count }}</span></a>
+    {% for status in build_statuses %}
+    <a class="build-tab {% if selected_status == status %}active{% endif %}" href="/builds?status={{ status }}">{{ status }} <span>{{ status_counts.get(status, 0) }}</span></a>
+    {% endfor %}
+  </div>
+  <div class="build-hint">{{ icon('shield', 14) }} 构建在沙箱 iframe 中运行</div>
+</section>
+
+{% if builds %}
+<section class="build-grid">
+  {% for build in builds %}
+  <article class="build-card reveal">
+    <a class="build-cover" href="/builds/{{ build.id }}/play" aria-label="试玩 {{ build.name }}">
+      <span class="build-cover-art art-{{ loop.index0 % 3 }}"></span>
+      <span class="build-cover-shade"></span>
+      <span class="build-cover-top">{{ status_badge(build.status, 'build') }}<span class="version-chip">构建版本 {{ build.version }}</span></span>
+      <span class="build-play">{{ icon('play', 22) }}</span>
+      <span class="build-cover-bottom"><b>{{ build.name }}</b><em>构建版本：{{ build.version }}</em></span>
+    </a>
+    <div class="build-body">
+      <div class="build-body-head">
+        <a href="/builds/{{ build.id }}"><h3>{{ build.name }}</h3></a>
+        <span class="build-version">构建版本 {{ build.version }}</span>
+      </div>
+      <p>{{ build.notes|truncate(78, True, '…') or '暂无构建说明。' }}</p>
+      <div class="build-meta">
+        <span>{{ icon('play', 13) }} {{ build.play_count }}</span>
+        <span>{{ icon('message', 13) }} {{ build.comment_count }}</span>
+        <span>{{ avatar(build.uploader_name or '未知', build.uploader_color or '#7A7F78', 20, build.uploader_role or '', ('/files/avatars/' ~ build.uploader_id) if build.uploader_avatar_path else '') }} {{ build.uploader_name or '未知' }}</span>
+        <span class="build-time">{{ build.created_at|timeago }}</span>
+      </div>
+      <div class="build-actions">
+        <a class="button button-primary button-sm button-full" href="/builds/{{ build.id }}/play">{{ icon('play-small', 15) }} 试玩</a>
+        <a class="icon-button" href="/builds/{{ build.id }}" title="构建详情">{{ icon('chevron-right', 18) }}</a>
+      </div>
+    </div>
+  </article>
+  {% endfor %}
+</section>
+{% else %}
+  {{ empty_state('暂无构建', "上传 Ren'Py Web 构建后，可在此启动浏览器试玩。", 'play', '<button class="button button-primary" type="button" data-open-modal="buildUploadModal">上传构建</button>' if auth.can('upload_build') else '') }}
+{% endif %}
+
+<section class="play-info-grid reveal">
+  <div class="info-card"><span>{{ icon('layers', 20) }}</span><div><b>版本记录</b><p>版本号、说明与上传者随构建保存。</p></div></div>
+  <div class="info-card"><span>{{ icon('message', 20) }}</span><div><b>构建反馈</b><p>评分与评论关联到对应构建。</p></div></div>
+  <div class="info-card"><span>{{ icon('shield', 20) }}</span><div><b>运行环境</b><p>Web 构建在沙箱 iframe 中运行。</p></div></div>
+</section>
+{% endblock %}
+
+{% block modals %}
+{% if auth.can('upload_build') %}{% include "partials/upload_build_modal.html" %}{% endif %}
+{% if auth.role == 'programmer' %}
+<div class="modal" id="buildGuideModal" hidden>
+  <div class="modal-backdrop" data-close-modal></div>
+  <div class="modal-card build-guide-card" role="dialog" aria-modal="true" aria-labelledby="buildGuideTitle">
+    <div class="modal-head">
+      <div><span class="eyebrow">WEB BUILD / QUICK GUIDE</span><h2 id="buildGuideTitle">如何生成 Web 构建</h2><p>在 Ren'Py 项目界面点击「网页」，完成构建后上传 ZIP 文件。</p></div>
+      <button class="icon-button" type="button" data-close-modal aria-label="关闭">{{ icon('close', 20) }}</button>
+    </div>
+    <div class="modal-body build-guide-body">
+      <ol class="build-guide-steps">
+        <li><b>打开 Ren'Py 启动器</b><span>选择当前项目，进入构建发行版。</span></li>
+        <li><b>点击「网页」</b><span>按提示完成 Web 构建，生成 ZIP 文件。</span></li>
+        <li><b>上传 ZIP</b><span>关闭本提示后，点击「上传 Web 构建」并选择生成的 ZIP。</span></li>
+      </ol>
+      <figure class="build-guide-figure">
+        <img src="/static/img/renpy-web-build-guide.png" alt="Ren'Py 启动器中选择网页构建" loading="lazy">
+        <figcaption>Ren'Py 项目界面 → 构建发行版 → 网页</figcaption>
+      </figure>
+      <div class="modal-actions"><button type="button" class="button button-primary" data-close-modal>知道了</button></div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

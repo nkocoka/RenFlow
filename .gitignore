@@ -1,0 +1,42 @@
+# runtime data: database, uploads and web builds
+data/*
+!data/.gitkeep
+
+# local tooling and agent memory
+.memsearch/
+.dsh/
+.dsh-ops/
+
+# local configuration
+.env
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Windows build artifacts
+/build/
+/dist/
+
+# local QA screenshots and archives (curated docs assets live in docs/screenshots)
+/screenshots/
+*.zip
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.log
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# local preview workspace
+/.tmp_preview/

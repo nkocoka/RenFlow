@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% from "macros.html" import avatar, stars, status_badge, csrf_field with context %}
+{% block title %}{{ build.name }} · 构建 · RenFlow{% endblock %}
+{% block content %}
+<div class="detail-back reveal">
+  <a class="text-link" href="/builds">{{ icon('arrow-right', 15, 'rotate-180') }} 返回构建</a>
+  <span class="detail-updated">{{ icon('play', 14) }} {{ build.play_count }} 次启动 · 更新于 {{ build.updated_at|timeago }}</span>
+</div>
+
+<section class="build-detail-hero reveal">
+  <div class="build-detail-copy">
+    <div class="theater-kicker"><span class="build-label">构建版本：{{ build.version }}</span><span>{{ build.status }}</span></div>
+    <h1>{{ build.name }}</h1>
+    <p>{{ build.notes or '这个构建还没有填写版本说明。' }}</p>
+    <div class="theater-meta">
+      {{ status_badge(build.status, 'build') }}
+      <span>{{ icon('play', 14) }} {{ build.play_count }} 次启动</span>
+      <span>{{ icon('message', 14) }} {{ build.comment_count }} 条反馈</span>
+      <span>{{ icon('clock', 14) }} {{ build.created_at|datelabel }}</span>
+    </div>
+    <div class="theater-actions">
+      <a class="button button-light button-lg" href="/builds/{{ build.id }}/play">{{ icon('play', 18) }} 启动试玩</a>
+      {% if auth.can('manage_build') %}
+      <div class="status-menu">
+        <label>构建状态</label>
+        <select data-status-select data-endpoint="/api/builds/{{ build.id }}/status">
+          {% for status in build_statuses %}<option value="{{ status }}" {% if build.status == status %}selected{% endif %}>{{ status }}</option>{% endfor %}
+        </select>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+  <div class="build-detail-score">
+    <span class="eyebrow eyebrow-light">TEAM SCORE</span>
+    <strong data-rating-average>{{ '%.1f'|format(rating.average) }}</strong>
+    {{ stars(rating.average, rating.count, 'md', false) }}
+    <small data-rating-count>{{ rating.count }} 人评价</small>
+  </div>
+</section>
+
+<div class="build-detail-grid">
+  <div class="build-detail-main">
+    <section class="panel notes-panel reveal">
+      <header class="mini-head"><span class="eyebrow">RELEASE NOTES</span><h2>版本说明</h2></header>
+      <p class="prose preserve-lines">{{ build.notes or '暂无版本说明。' }}</p>
+      <dl class="build-facts">
+        <div><dt>构建版本</dt><dd>{{ build.version }}</dd></div>
+        <div><dt>入口文件</dt><dd>{{ build.entry_path }}</dd></div>
+        <div><dt>源文件</dt><dd class="truncate">{{ build.file_name }}</dd></div>
+        <div><dt>构建体积</dt><dd>{{ build.file_size|filesize }}</dd></div>
+        <div><dt>上传者</dt><dd>{{ build.uploader_name or '未知' }}</dd></div>
+        <div><dt>开放时间</dt><dd>{{ build.created_at|datelabel }}</dd></div>
+      </dl>
+    </section>
+
+    <section class="panel comments-panel reveal" id="comments">
+      <header class="mini-head with-action">
+        <div><span class="eyebrow">TEST FEEDBACK</span><h2>测试反馈 <span class="title-count" data-comment-count>{{ comments|length }}</span></h2></div>
+      </header>
+      <form class="comment-form" data-comment-form data-endpoint="/api/builds/{{ build.id }}/comments">
+        {{ avatar(user.display_name, user.avatar_color, 36, user.role, ('/files/avatars/' ~ user.id) if user.avatar_path else '') }}
+        <div class="comment-input-wrap">
+          <textarea name="body" rows="3" maxlength="1000" placeholder="记录你遇到的 bug、观感或想测试的分支…" required data-comment-input></textarea>
+          <div class="comment-form-foot">
+            <span>Ctrl + Enter 发送</span>
+            <button class="button button-primary button-sm" type="submit">{{ icon('message', 15) }} 留下反馈</button>
+          </div>
+        </div>
+      </form>
+      <div class="comment-list" data-comment-list>
+        {% for comment in comments %}
+        <article class="comment-item">
+          {{ avatar(comment.author_name or '已注销', comment.author_color or '#7A7F78', 36, comment.author_role or '', ('/files/avatars/' ~ comment.author_id) if comment.author_avatar_path else '') }}
+          <div class="comment-body">
+            <div class="comment-head"><b>{{ comment.author_name or '已注销成员' }}</b><time>{{ comment.created_at|timeago }}</time></div>
+            <p>{{ comment.body }}</p>
+          </div>
+        </article>
+        {% endfor %}
+        {% if not comments %}<div class="comment-empty">{{ icon('message', 22) }} 还没有测试反馈。试玩后在这里留下第一条记录。</div>{% endif %}
+      </div>
+    </section>
+  </div>
+
+  <aside class="build-detail-side">
+    <section class="panel rating-panel reveal">
+      <span class="eyebrow">BUILD RATING</span>
+      <div class="rating-score-row">
+        <strong data-rating-average>{{ '%.1f'|format(rating.average) }}</strong>
+        <div>{{ stars(rating.average, 0, 'sm', false) }}<span data-rating-count>{{ rating.count }} 人已评价</span></div>
+      </div>
+      <div class="rating-widget" data-rating-widget data-endpoint="/api/builds/{{ build.id }}/rating" data-score="{{ my_rating or 0 }}">
+        <span class="rating-prompt">{% if my_rating %}你的评分{% else %}这版体验如何？{% endif %}</span>
+        <div class="rating-buttons" role="radiogroup" aria-label="评分">
+          {% for i in range(1, 6) %}<button type="button" class="rating-star {% if my_rating and i <= my_rating %}active{% endif %}" data-score="{{ i }}" role="radio" aria-checked="{{ 'true' if my_rating == i else 'false' }}" aria-label="{{ i }} 星">★</button>{% endfor %}
+        </div>
+        <span class="rating-hint">点击星星提交 · 可随时修改</span>
+      </div>
+    </section>
+
+    <section class="panel play-now-panel reveal">
+      <span class="eyebrow">RUNTIME</span>
+      <h2>启动构建</h2>
+      <p>在浏览器 iframe 中运行 Ren'Py Web 构建。</p>
+      <a class="button button-primary button-full" href="/builds/{{ build.id }}/play">{{ icon('play', 17) }} 启动试玩</a>
+      <span class="play-safe">{{ icon('shield', 13) }} 沙箱 iframe</span>
+    </section>
+
+    <section class="panel meta-panel reveal">
+      <span class="eyebrow">BUILD INFO</span>
+      <dl class="meta-list">
+        <div><dt>上传者</dt><dd>{{ build.uploader_name or '未知' }}</dd></div>
+        <div><dt>状态</dt><dd>{{ build.status }}</dd></div>
+        <div><dt>启动次数</dt><dd>{{ build.play_count }}</dd></div>
+        <div><dt>源文件</dt><dd class="truncate">{{ build.file_name }}</dd></div>
+      </dl>
+    </section>
+  </aside>
+</div>
+{% endblock %}

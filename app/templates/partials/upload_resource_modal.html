@@ -1,0 +1,64 @@
+{% from "macros.html" import csrf_field with context %}
+<div class="modal" id="resourceUploadModal" hidden>
+  <div class="modal-backdrop" data-close-modal></div>
+  <div class="modal-card modal-lg" role="dialog" aria-modal="true" aria-labelledby="resourceModalTitle">
+    <div class="modal-head">
+      <div>
+        <span class="eyebrow">NEW ASSET</span>
+        <h2 id="resourceModalTitle">上传新资源</h2>
+        <p>上传后生成一条不可覆盖的版本记录；文件会进入对应内容目录。</p>
+      </div>
+      <button class="icon-button" type="button" data-close-modal aria-label="关闭">{{ icon('close', 20) }}</button>
+    </div>
+    <form class="modal-body form-stack" action="/api/resources" method="post" enctype="multipart/form-data" data-ajax-form>
+      {{ csrf_field() }}
+      <div class="form-grid two">
+        <label class="field">
+          <span>资源名称 <i>*</i></span>
+          <input type="text" name="title" maxlength="80" placeholder="例如：character_01_v2" required>
+        </label>
+        <label class="field">
+          <span>版本号 <i>*</i></span>
+          <input type="text" name="version" maxlength="32" placeholder="例如：1.2.0" pattern="[0-9A-Za-z][0-9A-Za-z._+\- ]{0,31}" required>
+        </label>
+      </div>
+      <div class="form-grid two">
+        <label class="field">
+          <span>分类 <i>*</i></span>
+          <select name="category" required>
+            {% for category_name in upload_categories or categories %}<option value="{{ category_name }}">{{ category_name }}</option>{% endfor %}
+          </select>
+        </label>
+        <label class="field">
+          <span>初始状态</span>
+          <select name="status">
+            {% for status in resource_statuses %}<option value="{{ status }}" {% if status == '待审核' %}selected{% endif %}>{{ status }}</option>{% endfor %}
+          </select>
+        </label>
+      </div>
+      <label class="field">
+        <span>版本说明 <i>*</i></span>
+        <textarea name="changelog" rows="3" maxlength="600" placeholder="本次修改内容。" required></textarea>
+      </label>
+      <label class="field">
+        <span>资源描述</span>
+        <textarea name="description" rows="3" maxlength="1200" placeholder="补充用途、尺寸、图层或使用说明（可选）"></textarea>
+      </label>
+      <div class="field">
+        <span>文件 <i>*</i></span>
+        <label class="dropzone" data-dropzone>
+          <input type="file" name="file" required data-file-input accept=".png,.jpg,.jpeg,.webp,.gif,.pdf,.txt,.md,.csv,.zip,.7z,.rar,.psd,.psb,.clip,.mp3,.wav,.ogg,.flac,.m4a,.mp4,.webm,.mov,.ogv,.rpy,.json">
+          <span class="dropzone-icon">{{ icon('upload', 22) }}</span>
+          <span class="dropzone-copy">
+            <b data-file-label>拖入文件，或点击选择</b>
+            <small>图片 / PDF / 音频 / 设计稿 / 压缩包，单个文件不超过 {{ max_upload_mb|default(96) }} MB</small>
+          </span>
+        </label>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="button button-ghost" data-close-modal>取消</button>
+        <button type="submit" class="button button-primary">{{ icon('upload', 17) }} 创建资源与版本</button>
+      </div>
+    </form>
+  </div>
+</div>

@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% from "macros.html" import avatar, csrf_field with context %}
+{% block title %}设置 · {{ project.name }} · RenFlow{% endblock %}
+{% block content %}
+<header class="page-masthead reveal">
+  <div>
+    <span class="eyebrow">WORKSPACE SETTINGS</span>
+    <h1>设置</h1>
+    <p>账户、项目与实例配置。</p>
+  </div>
+
+</header>
+
+<div class="settings-layout">
+  <div class="settings-main">
+    <section class="panel settings-card reveal" id="profile">
+      <header class="settings-head">
+        <div><span class="eyebrow">PROFILE</span><h2>账户资料</h2></div>
+        {{ avatar(user.display_name, user.avatar_color, 56, user.role, ('/files/avatars/' ~ user.id) if user.avatar_path else '') }}
+      </header>
+      <form class="form-stack" action="/api/profile" method="post">
+        {{ csrf_field() }}
+        <div class="form-grid two">
+          <label class="field"><span>显示名称</span><input type="text" name="display_name" value="{{ user.display_name }}" maxlength="40" required></label>
+          <label class="field"><span>职位 / 头衔</span><input type="text" name="title" value="{{ user.title }}" maxlength="80"></label>
+        </div>
+        <div class="form-grid two">
+          <label class="field"><span>用户名</span><input type="text" value="{{ user.username }}" disabled><small class="field-help">用户名不可修改。</small></label>
+          <label class="field"><span>头像颜色</span><div class="color-field"><input type="color" name="avatar_color" value="{{ user.avatar_color }}"><span>用于头像显示</span></div></label>
+        </div>
+        <label class="field"><span>个人简介</span><textarea name="bio" rows="3" maxlength="400" placeholder="写一句关于你的工作方式…">{{ user.bio }}</textarea></label>
+        <div class="settings-actions"><button class="button button-primary" type="submit">保存资料</button></div>
+      </form>
+      <form class="avatar-upload" action="/api/profile/avatar" method="post" enctype="multipart/form-data" data-ajax-form>
+        {{ csrf_field() }}
+        <div class="avatar-upload-copy"><span class="onboarding-label">CUSTOM AVATAR</span><b>自定义头像</b><small>支持 PNG / JPG / WEBP / GIF，最大 5 MB，尺寸不超过 5000×5000。</small></div>
+        <input type="file" name="file" accept=".png,.jpg,.jpeg,.webp,.gif" required>
+        <button class="button button-secondary button-sm" type="submit">上传头像</button>
+      </form>
+    </section>
+
+    <section class="panel settings-card reveal" id="security">
+      <header class="settings-head">
+        <div><span class="eyebrow">SECURITY</span><h2>登录安全</h2></div>
+        <span class="settings-head-icon">{{ icon('lock', 22) }}</span>
+      </header>
+      <form class="form-stack" action="/api/profile/password" method="post">
+        {{ csrf_field() }}
+        <label class="field"><span>当前密码</span><input type="password" name="current_password" autocomplete="current-password" required></label>
+        <div class="form-grid two">
+          <label class="field"><span>新密码</span><input type="password" name="new_password" minlength="8" autocomplete="new-password" required></label>
+          <label class="field"><span>确认新密码</span><input type="password" name="confirm_password" minlength="8" autocomplete="new-password" required></label>
+        </div>
+        <div class="settings-actions"><button class="button button-secondary" type="submit">更新密码</button></div>
+      </form>
+    </section>
+
+    {% if can_manage_branding %}
+    <section class="panel settings-card reveal" id="branding">
+      <header class="settings-head">
+        <div><span class="eyebrow">BRANDING</span><h2>系统品牌</h2><p>修改左上角显示的名称、副标题与图标。</p></div>
+      </header>
+      <form class="form-stack" action="/api/settings/branding" method="post" enctype="multipart/form-data" data-ajax-form>
+        {{ csrf_field() }}
+        <div class="form-grid two">
+          <label class="field"><span>品牌名称（左上角）</span><input type="text" name="brand_name" value="{{ app_name }}" maxlength="40" required></label>
+          <label class="field"><span>副标题（左上角）</span><input type="text" name="brand_tagline" value="{{ app_tagline }}" maxlength="80" required></label>
+        </div>
+        <div class="form-grid two">
+          <label class="field"><span>登录页大标题</span><input type="text" name="login_title" value="{{ login_title }}" maxlength="40" required></label>
+          <label class="field"><span>登录页副标题</span><input type="text" name="login_subtitle" value="{{ login_subtitle }}" maxlength="80" required></label>
+        </div>
+        <div class="branding-icon-row">
+          {% if brand_icon %}<img class="branding-icon-preview" src="{{ brand_icon_url }}" alt="当前品牌图标">{% else %}<span class="brand-mark"><span class="brand-plane plane-a"></span><span class="brand-plane plane-b"></span><span class="brand-plane plane-c"></span></span>{% endif %}
+          <div class="field"><span>品牌图标</span><input type="file" name="file" accept=".png,.jpg,.jpeg,.webp,.gif"><small class="field-help">最大 5 MB，尺寸不超过 5000×5000；不选择则保留当前图标。</small></div>
+          {% if brand_icon %}<label class="check-line"><input type="checkbox" name="remove_icon" value="1"> 移除当前图标</label>{% endif %}
+        </div>
+        <div class="settings-actions"><button class="button button-primary" type="submit">保存品牌设置</button></div>
+      </form>
+    </section>
+    {% endif %}
+    <section class="panel settings-card reveal" id="project">
+      <header class="settings-head">
+        <div><span class="eyebrow">PROJECT</span><h2>项目</h2></div>
+        <span class="project-settings-mark" style="--project-color: {{ project.accent_color }}">{{ project.name[:1]|upper }}</span>
+      </header>
+      {% if can_manage_project %}
+      <form class="form-stack" action="/api/projects/{{ project.id }}" method="post">
+        {{ csrf_field() }}
+        <div class="form-grid two">
+          <label class="field"><span>项目名称</span><input type="text" name="name" value="{{ project.name }}" maxlength="60" required></label>
+          <label class="field"><span>英文名</span><input type="text" name="english_name" value="{{ project.english_name }}" maxlength="80"></label>
+        </div>
+        <div class="inline-note">{{ icon('layers', 14) }} 当前模板：{{ template_label }}</div>
+        <label class="field"><span>项目说明</span><textarea name="description" rows="4" maxlength="1600">{{ project.description }}</textarea></label>
+        <div class="form-grid three">
+          <label class="field"><span>当前阶段</span><select name="stage">{% for stage in stages %}<option value="{{ stage }}" {% if project.stage == stage %}selected{% endif %}>{{ stage }}</option>{% endfor %}</select></label>
+          <label class="field"><span>目标日期</span><input type="date" name="target_date" value="{{ project.target_date or '' }}"></label>
+          <label class="field"><span>项目色</span><div class="color-field"><input type="color" name="accent_color" value="{{ project.accent_color }}"><span>用于进度环</span></div></label>
+        </div>
+        <div class="settings-actions"><button class="button button-primary" type="submit">保存项目资料</button></div>
+      </form>
+      {% else %}
+      <div class="project-readonly">
+        <div><span>项目名称</span><b>{{ project.name }}</b></div>
+        <div><span>英文名</span><b>{{ project.english_name or '—' }}</b></div>
+        <div><span>当前阶段</span><b>{{ project.stage }}</b></div>
+        <div><span>目标日期</span><b>{{ project.target_date|datelabel }}</b></div>
+      </div>
+      {% endif %}
+    </section>
+  </div>
+
+  <aside class="settings-side">
+    <section class="panel settings-nav-card reveal">
+      <span class="eyebrow">ON THIS PAGE</span>
+      <a href="#profile">{{ icon('user', 15) }} 账户资料 {{ icon('chevron-right', 14) }}</a>
+      <a href="#security">{{ icon('lock', 15) }} 登录安全 {{ icon('chevron-right', 14) }}</a>
+      <a href="#project">{{ icon('folder', 15) }} 项目资料 {{ icon('chevron-right', 14) }}</a>
+      <a href="#projects">{{ icon('layers', 15) }} 项目切换 {{ icon('chevron-right', 14) }}</a>
+      <a href="#system">{{ icon('info', 15) }} 系统信息 {{ icon('chevron-right', 14) }}</a>
+    </section>
+
+    <section class="panel settings-card project-list-card reveal" id="projects">
+      <div class="mini-head with-action"><div><span class="eyebrow">PROJECTS</span><h2>项目</h2></div>{% if auth.can('manage_project') %}<button class="icon-button" type="button" data-open-modal="createProjectModal" title="创建项目">{{ icon('plus', 18) }}</button>{% endif %}</div>
+      <div class="settings-project-list">
+        {% for item in projects %}
+        <form method="post" action="/switch-project/{{ item.id }}" class="settings-project-item {% if item.id == project.id %}is-current{% endif %}">
+          {{ csrf_field() }}
+          <input type="hidden" name="next" value="/settings">
+          <span class="settings-project-swatch" style="background:{{ item.accent_color }}"></span>
+          <div><b>{{ item.name }}</b><span>{{ item.stage }} · {{ item.english_name or '未命名项目' }}</span></div>
+          {% if item.id == project.id %}<span class="tiny-tag">CURRENT</span>{% else %}<button class="icon-button" type="submit" title="切换到此项目">{{ icon('arrow-right', 15) }}</button>{% endif %}
+        </form>
+        {% endfor %}
+      </div>
+      {% if auth.can('manage_project') %}
+      <button class="button button-ghost button-sm button-full" type="button" data-open-modal="createProjectModal">{{ icon('plus', 15) }} 新建项目</button>
+      {% endif %}
+    </section>
+
+    <section class="panel settings-card system-card reveal" id="system">
+      <span class="eyebrow">SYSTEM</span>
+      <h2>系统信息</h2>
+      <div class="system-rows">
+        <div><span>RenFlow</span><b>v{{ app_version }}</b></div>
+        <div><span>运行框架</span><b>FastAPI · SQLite</b></div>
+        <div><span>团队成员</span><b>{{ members_count }} 人</b></div>
+        <div><span>项目资源</span><b>{{ resource_count }} 份 / {{ version_count }} 版本</b></div>
+        <div><span>数据库</span><b>{{ db_size|filesize }}</b></div>
+        <div><span>资源与构建</span><b>{{ (upload_total + build_total)|filesize }}</b></div>
+      </div>
+      <div class="system-note">{{ icon('shield', 14) }} 本实例只使用本地文件存储。部署时请挂载 <code>data/</code> 目录并设置 HTTPS。</div>
+    </section>
+
+    <section class="settings-about reveal">
+      <span class="brand-mark brand-mark-sm"><span class="brand-plane plane-a"></span><span class="brand-plane plane-b"></span><span class="brand-plane plane-c"></span></span>
+      <p><b>{{ app_name }}</b><br>{{ app_tagline }}</p>
+      <span>{{ app_author }} · MIT License · v{{ app_version }}</span>
+    </section>
+  </aside>
+</div>
+
+{% if auth.can('manage_project') %}
+<div class="modal" id="createProjectModal" hidden>
+  <div class="modal-backdrop" data-close-modal></div>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="createProjectTitle">
+    <div class="modal-head">
+      <div><span class="eyebrow">NEW PROJECT</span><h2 id="createProjectTitle">创建新项目</h2><p>会同时生成一个空的制作管线与根节点。</p></div>
+      <button class="icon-button" type="button" data-close-modal aria-label="关闭">{{ icon('close', 20) }}</button>
+    </div>
+    <form class="modal-body form-stack" action="/api/projects" method="post">
+      {{ csrf_field() }}
+      <div class="form-grid two">
+        <label class="field"><span>项目名称 <i>*</i></span><input type="text" name="name" maxlength="60" placeholder="project_name" required></label>
+        <label class="field"><span>英文名</span><input type="text" name="english_name" maxlength="80" placeholder="Project Name"></label>
+      </div>
+      <div class="inline-note">{{ icon('layers', 14) }} 新项目套用 {{ template_label }}</div>
+      <label class="field"><span>项目说明</span><textarea name="description" rows="3" maxlength="1600"></textarea></label>
+      <div class="form-grid three">
+        <label class="field"><span>阶段</span><select name="stage">{% for stage in stages %}<option value="{{ stage }}">{{ stage }}</option>{% endfor %}</select></label>
+        <label class="field"><span>目标日期</span><input type="date" name="target_date"></label>
+        <label class="field"><span>项目色</span><input type="color" name="accent_color" value="#2557E0"></label>
+      </div>
+      <div class="modal-actions"><button type="button" class="button button-ghost" data-close-modal>取消</button><button type="submit" class="button button-primary">{{ icon('plus', 16) }} 创建项目</button></div>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

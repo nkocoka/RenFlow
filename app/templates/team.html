@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% from "macros.html" import avatar, csrf_field with context %}
+{% block title %}团队 · {{ project.name }} · RenFlow{% endblock %}
+{% block content %}
+<header class="page-masthead reveal">
+  <div>
+    <span class="eyebrow">TEAM DIRECTORY</span>
+    <h1>团队<span class="masthead-count">{{ members|length }}</span></h1>
+  </div>
+  <div class="masthead-actions">
+    {% if can_manage %}
+    <button class="button button-primary" type="button" data-open-modal="createUserModal">{{ icon('plus', 17) }} 创建账户</button>
+    {% endif %}
+  </div>
+</header>
+
+<section class="team-stat-row reveal">
+  <div class="workflow-stat"><span>成员总数</span><b>{{ members|length }}</b></div>
+  <div class="workflow-stat"><span>启用账户</span><b>{{ members|selectattr('is_active')|list|length }}</b></div>
+  <div class="workflow-stat"><span>资源贡献</span><b>{{ resource_total }}</b></div>
+  <div class="workflow-stat"><span>反馈总数</span><b>{{ comment_total + rating_total }}</b></div>
+</section>
+
+<section class="team-grid">
+  {% for member in members %}
+  <article class="member-card reveal {% if not member.is_active %}is-inactive{% endif %}" style="--member-color: {{ member.avatar_color }}">
+    <div class="member-top">
+      {{ avatar(member.display_name, member.avatar_color, 54, member.role, ('/files/avatars/' ~ member.id) if member.avatar_path else '') }}
+      <div class="member-name">
+        <div><h3>{{ member.display_name }}</h3>{% if member.id == user.id %}<span class="you-tag">当前账户</span>{% endif %}</div>
+        <span>@{{ member.username }}</span>
+      </div>
+      <span class="member-active {{ 'online' if member.is_active else 'offline' }}">{{ '启用' if member.is_active else '停用' }}</span>
+    </div>
+    <p class="member-title">{{ member.title or '成员' }}</p>
+    {% if member.bio %}<p class="member-bio">{{ member.bio }}</p>{% endif %}
+    <div class="member-stats">
+      <div><span>资源</span><b>{{ member.stats.resources }}</b></div>
+      <div><span>版本</span><b>{{ member.stats.versions }}</b></div>
+      <div><span>评论</span><b>{{ member.stats.comments }}</b></div>
+      <div><span>评分</span><b>{{ member.stats.ratings }}</b></div>
+    </div>
+    <div class="member-foot">
+      <span>{{ icon('clock', 13) }} {% if member.last_login_at %}上次登录 {{ member.last_login_at|timeago }}{% else %}尚未登录{% endif %}</span>
+      {% if can_manage %}
+      <div class="member-actions">
+        {% if member.id != user.id %}
+        <select class="mini-select" data-role-select data-endpoint="/api/users/{{ member.id }}/role" aria-label="账户配置">
+          {% for role in role_order %}<option value="{{ role }}" {% if member.role == role %}selected{% endif %}>{{ role_meta[role].label }}</option>{% endfor %}
+        </select>
+        <button class="icon-button" type="button" title="重置密码" data-reset-password="{{ member.id }}" data-reset-name="{{ member.display_name }}">{{ icon('lock', 15) }}</button>
+        <button class="icon-button {{ 'danger' if member.is_active else '' }}" type="button" title="{{ '停用账户' if member.is_active else '启用账户' }}" data-toggle-user="{{ member.id }}" data-user-name="{{ member.display_name }}">{{ icon('archive' if member.is_active else 'refresh', 15) }}</button>
+        {% else %}
+        <span class="self-note">当前账户</span>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+  </article>
+  {% endfor %}
+</section>
+
+{% if can_manage %}
+<div class="modal" id="createUserModal" hidden>
+  <div class="modal-backdrop" data-close-modal></div>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="createUserTitle">
+    <div class="modal-head">
+      <div><span class="eyebrow">NEW ACCOUNT</span><h2 id="createUserTitle">创建账户</h2></div>
+      <button class="icon-button" type="button" data-close-modal aria-label="关闭">{{ icon('close', 20) }}</button>
+    </div>
+    <form class="modal-body form-stack" action="/api/users" method="post" data-ajax-form>
+      {{ csrf_field() }}
+      <div class="form-grid two">
+        <label class="field"><span>显示名称 <i>*</i></span><input type="text" name="display_name" maxlength="40" required></label>
+        <label class="field"><span>账户名 <i>*</i></span><input type="text" name="username" maxlength="24" pattern="[A-Za-z0-9_]{3,24}" required></label>
+      </div>
+      <div class="form-grid two">
+        <label class="field"><span>邮箱 <i>*</i></span><input type="email" name="email" required></label>
+        <label class="field"><span>账户配置</span><select name="role">{% for role in role_order %}<option value="{{ role }}" {% if role == 'artist' %}selected{% endif %}>{{ role_meta[role].label }}</option>{% endfor %}</select></label>
+      </div>
+      <label class="field"><span>职位</span><input type="text" name="title" maxlength="80"></label>
+      <label class="field"><span>初始密码 <i>*</i></span><input type="password" name="password" minlength="10" placeholder="至少 10 位，含字母与数字" required></label>
+      <div class="modal-actions"><button type="button" class="button button-ghost" data-close-modal>取消</button><button type="submit" class="button button-primary">{{ icon('users', 16) }} 创建账户</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="modal" id="resetPasswordModal" hidden>
+  <div class="modal-backdrop" data-close-modal></div>
+  <div class="modal-card modal-sm" role="dialog" aria-modal="true" aria-labelledby="resetPasswordTitle">
+    <div class="modal-head">
+      <div><span class="eyebrow">RESET PASSWORD</span><h2 id="resetPasswordTitle">重置密码</h2><p><b data-reset-target>该成员</b></p></div>
+      <button class="icon-button" type="button" data-close-modal aria-label="关闭">{{ icon('close', 20) }}</button>
+    </div>
+    <form class="modal-body form-stack" data-reset-password-form>
+      {{ csrf_field() }}
+      <label class="field"><span>新密码 <i>*</i></span><input type="password" name="password" minlength="10" placeholder="至少 10 位，含字母与数字" required></label>
+      <div class="modal-actions"><button type="button" class="button button-ghost" data-close-modal>取消</button><button type="submit" class="button button-primary">确认重置</button></div>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

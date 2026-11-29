@@ -1,0 +1,249 @@
+{% extends "base.html" %}
+{% from "macros.html" import avatar, stars, resource_card, workflow_tree, tree_legend, csrf_field with context %}
+{% block title %}{{ project.name }} · 看板 · RenFlow{% endblock %}
+{% block content %}
+{% set show_template = auth.user and auth.user.role == 'super_admin' %}
+<section class="dashboard-hero reveal">
+  {% if project.cover_path %}<img class="project-hero-bg" src="/files/projects/{{ project.id }}/cover?v={{ project.cover_path }}" alt="" loading="eager">{% endif %}
+  <div class="hero-art" aria-hidden="true">
+    <span class="hero-orbit orbit-one"></span>
+    <span class="hero-orbit orbit-two"></span>
+    <span class="hero-orbit orbit-three"></span>
+    <span class="hero-glow" style="--hero-accent: {{ project.accent_color or '#2557E0' }}"></span>
+    <span class="hero-grid"></span>
+  </div>
+  <div class="hero-main">
+    <div class="hero-kicker">
+      <span class="live-pill"><i></i> ACTIVE</span>
+      <span>PROJECT / {{ project.slug|upper }}</span>
+    </div>
+    <h1>{{ project.name }}</h1>
+    <p class="hero-english">{{ project.english_name or project.slug|upper }}</p>
+    <div class="hero-data {{ '' if show_template else 'no-template' }}">
+      {% if show_template %}<div><span>TEMPLATE</span><b>{{ template_label }}</b></div>{% endif %}
+      <div><span>STAGE</span><b>{{ project.stage }}</b></div>
+      <div><span>TARGET</span><b>{{ project.target_date|datelabel }}</b></div>
+      <div><span>BUILD</span><b>{{ latest_build.version if latest_build else '—' }}</b></div>
+    </div>
+    <div class="hero-actions">
+      {% if auth.can('upload_resource') %}
+      <button type="button" class="button button-light" data-open-modal="resourceUploadModal">{{ icon('plus', 17) }} 上传资源</button>
+      {% endif %}
+      <a class="button button-outline-light" href="/workflow">{{ icon('branch', 17) }} 查看工作流 {{ icon('arrow-up-right', 15) }}</a>
+      {% if auth.can('manage_project_background') %}
+      <button type="button" class="button button-outline-light" data-open-modal="projectBackgroundModal">{{ icon('image', 17) }} 项目背景</button>
+      {% endif %}
+    </div>
+  </div>
+  <div class="hero-side">
+    <div class="progress-orb" style="--progress: {{ pulse.overall }}; --orb-accent: {{ project.accent_color or '#2557E0' }};">
+      <div class="progress-orb-inner">
+        <span class="orb-label">OVERALL</span>
+        <strong>{{ pulse.overall }}<em>%</em></strong>
+        <small>综合开发进度</small>
+      </div>
+      <span class="orb-tick tick-a"></span><span class="orb-tick tick-b"></span><span class="orb-tick tick-c"></span>
+    </div>
+    <div class="hero-stage">
+      <div class="hero-stage-head"><span>当前阶段</span><b>{{ project.stage }}</b></div>
+      <div class="stage-rail">
+        {% for stage in stages %}
+        <span class="stage-step {% if loop.index0 < stage_index %}passed{% elif loop.index0 == stage_index %}current{% endif %}">
+          <i></i><em>{{ stage }}</em>
+        </span>
+        {% endfor %}
+      </div>
+      <div class="hero-target">{{ icon('calendar', 14) }} 目标上线 {{ project.target_date|datelabel }}</div>
+    </div>
+  </div>
+  <div class="hero-footer">
+    <div class="hero-foot-item">
+      <span>完成节点</span><strong>{{ pulse.done }}<small>/{{ pulse.total }}</small></strong>
+    </div>
+    <div class="hero-foot-item">
+      <span>资源版本</span><strong>{{ metrics.version_count }}<small> versions</small></strong>
+    </div>
+    <div class="hero-foot-item">
+      <span>累计试玩</span><strong>{{ metrics.play_count }}<small> plays</small></strong>
+    </div>
+    <div class="hero-foot-item hero-foot-team">
+      <span>项目成员</span>
+      <div class="hero-avatars">
+        <span class="mini-avatar-stack">
+          {% for member in team_members %}
+          <i style="--avatar-color:{{ member.avatar_color }}">{% if member.avatar_path %}<img src="/files/avatars/{{ member.id }}" alt="{{ member.display_name }}">{% else %}{{ member.display_name|initials }}{% endif %}</i>
+          {% endfor %}
+          {% if team_count > team_members|length %}<i>+{{ team_count - team_members|length }}</i>{% endif %}
+        </span>
+      </div>
+    </div>
+    <div class="hero-foot-note">SNAPSHOT / {{ project.updated_at|timeago }}</div>
+  </div>
+</section>
+
+<section class="kpi-grid">
+  <article class="kpi-card reveal" style="--accent:#2557E0">
+    <div class="kpi-head"><span class="kpi-icon">{{ icon('layers', 18) }}</span><span class="kpi-tag">ASSETS</span></div>
+    <div class="kpi-value">{{ metrics.resource_count }}<small> 项资产</small></div>
+    <p>版本 {{ metrics.version_count }} · 反馈 {{ comment_count }}</p>
+    <svg class="sparkline" viewBox="0 0 120 34" preserveAspectRatio="none" aria-hidden="true"><path d="M0 27L18 24L32 26L47 19L61 21L74 13L89 16L104 8L120 5" fill="none" stroke="#2557E0" stroke-width="1.8"/><path d="M0 27L18 24L32 26L47 19L61 21L74 13L89 16L104 8L120 5V34H0Z" fill="#2557E0" opacity=".07"/></svg>
+  </article>
+  <article class="kpi-card reveal" style="--accent:#F26B3A">
+    <div class="kpi-head"><span class="kpi-icon">{{ icon('branch', 18) }}</span><span class="kpi-tag">PIPELINE</span></div>
+    <div class="kpi-value">{{ metrics.active_tasks }}<small> 进行中</small></div>
+    <p>{{ metrics.done_tasks }} 个节点已完成 · {{ pulse.total - pulse.done }} 个待推进</p>
+    <div class="kpi-segments" aria-hidden="true">
+      {% for i in range(12) %}<span class="{% if i < 7 %}filled{% endif %}"></span>{% endfor %}
+    </div>
+  </article>
+  <article class="kpi-card reveal" style="--accent:#2E8B57">
+    <div class="kpi-head"><span class="kpi-icon">{{ icon('play', 18) }}</span><span class="kpi-tag">BUILDS</span></div>
+    <div class="kpi-value">{{ metrics.build_count }}<small> 个构建</small></div>
+    <p>{{ metrics.play_count }} 次启动 · {{ builds|length }} 个可试玩版本</p>
+    <div class="kpi-bars" aria-hidden="true"><i style="height:38%"></i><i style="height:56%"></i><i style="height:47%"></i><i style="height:73%"></i><i style="height:62%"></i><i style="height:88%"></i><i style="height:100%"></i></div>
+  </article>
+  <article class="kpi-card reveal" style="--accent:#D9A33A">
+    <div class="kpi-head"><span class="kpi-icon">{{ icon('star', 18) }}</span><span class="kpi-tag">RATING</span></div>
+    <div class="kpi-value">{{ metrics.avg_rating }}<small> / 5.0</small></div>
+    <p>平均评分 · {{ metrics.avg_rating }} / 5.0</p>
+    {{ stars(metrics.avg_rating, 0, 'sm', false) }}
+  </article>
+</section>
+
+<section class="panel tree-panel reveal">
+  <header class="panel-head tree-panel-head">
+    <div class="panel-title">
+      <span class="eyebrow">DEVELOPMENT TREE</span>
+      <h2>进度树 <span class="title-slash">/</span> {{ project.slug }}</h2>
+      <p>工作流顶部与分支展示现有资产数量；点击节点查看任务与责任人。</p>
+    </div>
+    <div class="tree-head-actions">
+      {{ tree_legend() }}
+      {% if auth.can('manage_workflow') %}
+      <a class="button button-secondary button-sm" href="/workflow">{{ icon('sliders', 15) }} 调整进度</a>
+      {% elif auth.can('update_workflow') %}
+      <a class="button button-secondary button-sm" href="/workflow">{{ icon('sliders', 15) }} 更新我的任务</a>
+      {% endif %}
+      <a class="button button-secondary button-sm" href="/workflow">{{ icon('arrow-up-right', 15) }} 展开工作流</a>
+    </div>
+  </header>
+  <div class="tree-canvas tree-canvas-dashboard">
+    <div class="tree-watermark">PIPELINE / REV.02</div>
+    {{ workflow_tree(tree, 'dashboard') }}
+  </div>
+  <footer class="tree-footer">
+    <div class="tree-foot-copy">
+      <span class="tree-pulse"><i></i> 最近一次进度变动</span>
+      {% if activities %}
+      <p><b>{{ activities[0].actor_name or '系统' }}</b> {{ activities[0].message }}<span>· {{ activities[0].created_at|timeago }}</span></p>
+      {% else %}
+      <p>工作流尚未产生动态。</p>
+      {% endif %}
+    </div>
+    <div class="tree-branch-chips">
+      {% for branch in pulse.branches %}
+      <span class="branch-chip" style="--branch-color: {{ branch.color }}"><i></i>{{ branch.title }} <b>{{ branch.asset_count }} 项资产</b></span>
+      {% endfor %}
+    </div>
+  </footer>
+</section>
+
+<div class="dashboard-lower">
+  <section class="panel resources-panel reveal">
+    <header class="panel-head">
+      <div class="panel-title">
+        <span class="eyebrow">RECENT ASSETS</span>
+        <h2>最近资源</h2>
+      </div>
+      <a class="text-link" href="/resources">全部资源 {{ icon('arrow-right', 15) }}</a>
+    </header>
+    {% if latest_resources %}
+    <div class="resource-grid resource-grid-compact">
+      {% for resource in latest_resources %}
+      {{ resource_card(resource) }}
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-simple">{{ icon('layers', 26) }}<p>尚未上传资源。{% if auth.can('upload_resource') %}上传第一份文件，开始记录版本。{% endif %}</p></div>
+    {% endif %}
+  </section>
+
+  <aside class="panel activity-panel reveal">
+    <header class="panel-head">
+      <div class="panel-title">
+        <span class="eyebrow">ACTIVITY LOG</span>
+        <h2>活动记录</h2>
+      </div>
+    </header>
+    <div class="activity-feed">
+      {% set action_icons = {'upload':'upload','version':'layers','rating':'star','comment':'message','build':'play','workflow':'branch','status':'check','team':'users','archive':'archive','project':'spark'} %}
+      {% for activity in activities %}
+      <a class="activity-item" href="{% if activity.target_type == 'resource' %}/resources/{{ activity.target_id }}{% elif activity.target_type == 'build' %}/builds/{{ activity.target_id }}{% elif activity.target_type in ['workflow','project'] %}/workflow{% else %}/team{% endif %}">
+        <span class="activity-icon type-{{ activity.action }}">{{ icon(action_icons.get(activity.action, 'spark'), 15) }}</span>
+        <div class="activity-copy">
+          <p><b>{{ activity.actor_name or '系统' }}</b> {{ activity.message }}</p>
+          <span>{{ activity.created_at|timeago }}</span>
+        </div>
+      </a>
+      {% endfor %}
+    </div>
+    {% if next_milestone %}
+    <div class="milestone-card">
+      <div class="milestone-head"><span>{{ icon('calendar', 14) }} NEXT MILESTONE</span><em>{{ next_milestone.due_date|datelabel }}</em></div>
+      <h3>{{ next_milestone.title }}</h3>
+      <p>{{ next_milestone.description|truncate(68, True, '…') }}</p>
+      <div class="milestone-meta"><span class="status-badge" data-status="{{ next_milestone['_status_label'] }}"><i></i>{{ next_milestone['_status_label'] }}</span><b>{{ next_milestone.progress }}%</b></div>
+      <div class="progress-track"><div class="progress-fill" style="width:{{ next_milestone.progress }}%;background:{{ next_milestone.color }}"></div></div>
+    </div>
+    {% endif %}
+  </aside>
+</div>
+
+{% if latest_build %}
+<section class="playable-strip reveal">
+  <div class="playable-copy">
+    <span class="eyebrow eyebrow-light">构建版本：{{ latest_build.version }}</span>
+    <h2>{{ latest_build.name }}</h2>
+    <p>{{ latest_build.notes|truncate(100, True, '…') }}</p>
+    <div class="playable-meta">
+      <span>{{ latest_build.status }}</span><i></i><span>{{ latest_build.play_count }} 次启动</span><i></i>
+      {{ stars(latest_build.avg_rating, latest_build.rating_count, 'xs', true) }}
+    </div>
+  </div>
+  <div class="playable-actions">
+    <a class="button button-light" href="/builds/{{ latest_build.id }}/play">{{ icon('play', 17) }} 启动试玩</a>
+    <a class="button button-outline-light" href="/builds/{{ latest_build.id }}">构建信息</a>
+  </div>
+</section>
+{% endif %}
+{% endblock %}
+
+{% block modals %}
+{% if auth.can('upload_resource') %}{% include "partials/upload_resource_modal.html" %}{% endif %}
+{% if auth.can('manage_project_background') %}
+<div class="modal" id="projectBackgroundModal" hidden>
+  <div class="modal-backdrop" data-close-modal></div>
+  <div class="modal-card modal-lg" role="dialog" aria-modal="true" aria-labelledby="projectBackgroundTitle">
+    <div class="modal-head">
+      <div><span class="eyebrow">PROJECT BACKGROUND</span><h2 id="projectBackgroundTitle">项目背景</h2><p>图片会按容器比例缩放，不会拉伸变形。</p></div>
+      <button class="icon-button" type="button" data-close-modal aria-label="关闭">{{ icon('close', 20) }}</button>
+    </div>
+    <form class="modal-body form-stack" action="/api/projects/background" method="post" enctype="multipart/form-data" data-ajax-form>
+      {{ csrf_field() }}
+      <div class="field">
+        <span>背景图片</span>
+        <label class="dropzone" data-dropzone>
+          <input type="file" name="file" required data-file-input accept=".png,.jpg,.jpeg,.webp,.gif">
+          <span class="dropzone-icon">{{ icon('image', 22) }}</span>
+          <span class="dropzone-copy"><b data-file-label>拖入图片，或点击选择</b><small>PNG / JPG / WEBP / GIF，建议使用横向图片</small></span>
+        </label>
+      </div>
+      <div class="modal-actions">
+        {% if project.cover_path %}<button type="button" class="button button-danger-ghost" data-confirm="移除当前项目背景？" data-endpoint="/api/projects/background/remove" data-method="POST">移除背景</button>{% endif %}
+        <button type="submit" class="button button-primary">{{ icon('upload', 16) }} 保存背景</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

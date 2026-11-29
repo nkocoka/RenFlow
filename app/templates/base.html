@@ -1,0 +1,156 @@
+{% from "macros.html" import avatar, csrf_field with context %}
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="{{ app_author }}">
+  <meta name="theme-color" content="#101A17">
+  <meta name="csrf-token" content="{{ csrf or '' }}">
+  <meta name="project-id" content="{{ project.id if project else '' }}">
+  <title>{% block title %}{{ page_title }} · RenFlow{% endblock %}</title>
+  <link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/app.css?v={{ app_version }}">
+  {% block head %}{% endblock %}
+</head>
+<body class="app-body {% block body_class %}{% endblock %}{% if brand_icon %} has-custom-brand{% endif %}" data-page="{{ active_nav }}"{% if brand_icon %} style="--brand-icon: url('{{ brand_icon_url }}')"{% endif %}>
+<div class="app-shell">
+  <div class="sidebar-scrim" data-sidebar-close></div>
+  <aside class="sidebar" id="sidebar" aria-label="主导航">
+    <div class="sidebar-top">
+      <a class="brand" href="/dashboard" aria-label="RenFlow 看板">
+        <span class="brand-mark" aria-hidden="true"><span class="brand-plane plane-a"></span><span class="brand-plane plane-b"></span><span class="brand-plane plane-c"></span></span>
+        <span class="brand-text">
+          <strong>{{ app_name }}</strong>
+          <small>{{ app_tagline }}</small>
+        </span>
+      </a>
+      <button class="icon-button sidebar-close" type="button" data-sidebar-close aria-label="关闭导航">{{ icon('close', 20) }}</button>
+    </div>
+
+    <div class="sidebar-project">
+      <div class="sidebar-label"><span>当前项目</span></div>
+      <form method="post" action="/switch-project/{{ project.id }}" class="project-switch" data-project-switch>
+        {{ csrf_field() }}
+        {% if path.startswith('/resources/') %}
+        <input type="hidden" name="next" value="/resources">
+        {% elif path.startswith('/builds/') %}
+        <input type="hidden" name="next" value="/builds">
+        {% else %}
+        <input type="hidden" name="next" value="{{ path }}">
+        {% endif %}
+        <span class="project-color" style="background: {{ project.accent_color or '#2557E0' }}"></span>
+        <select name="project_id" aria-label="切换项目" data-project-select>
+          {% for item in projects %}
+          <option value="{{ item.id }}" data-url="/switch-project/{{ item.id }}" {% if item.id == project.id %}selected{% endif %}>{{ item.name }} · {{ item.stage }}</option>
+          {% endfor %}
+        </select>
+        <span class="select-chevron">{{ icon('chevron-down', 14) }}</span>
+      </form>
+    </div>
+
+    <nav class="primary-nav">
+      <span class="nav-section-label">项目</span>
+      <a class="nav-item {% if active_nav == 'dashboard' %}active{% endif %}" href="/dashboard">
+        <span class="nav-icon">{{ icon('dashboard', 19) }}</span><span>看板</span>
+        {% if active_nav == 'dashboard' %}<i class="nav-active-mark"></i>{% endif %}
+      </a>
+      <a class="nav-item {% if active_nav == 'resources' %}active{% endif %}" href="/resources">
+        <span class="nav-icon">{{ icon('layers', 19) }}</span><span>资源库</span>
+        {% if active_nav == 'resources' %}<i class="nav-active-mark"></i>{% endif %}
+      </a>
+      <a class="nav-item {% if active_nav == 'builds' %}active{% endif %}" href="/builds">
+        <span class="nav-icon">{{ icon('play', 19) }}</span><span>构建</span>
+        {% if active_nav == 'builds' %}<i class="nav-active-mark"></i>{% endif %}
+      </a>
+      <a class="nav-item {% if active_nav == 'workflow' %}active{% endif %}" href="/workflow">
+        <span class="nav-icon">{{ icon('branch', 19) }}</span><span>工作流</span>
+        {% if active_nav == 'workflow' %}<i class="nav-active-mark"></i>{% endif %}
+      </a>
+      <span class="nav-section-label nav-section-spaced">协作</span>
+      <a class="nav-item {% if active_nav == 'team' %}active{% endif %}" href="/team">
+        <span class="nav-icon">{{ icon('users', 19) }}</span><span>团队</span>
+        {% if active_nav == 'team' %}<i class="nav-active-mark"></i>{% endif %}
+      </a>
+      <a class="nav-item {% if active_nav == 'settings' %}active{% endif %}" href="/settings">
+        <span class="nav-icon">{{ icon('settings', 19) }}</span><span>设置</span>
+        {% if active_nav == 'settings' %}<i class="nav-active-mark"></i>{% endif %}
+      </a>
+    </nav>
+
+    <div class="sidebar-spacer"></div>
+
+    <div class="sidebar-note">
+      <div class="sidebar-note-head"><span>SYSTEM</span></div>
+      <div class="sidebar-note-row"><span>VERSION</span><b>v{{ app_version }}</b></div>
+      <div class="sidebar-note-row"><span>SERVER</span><b title="{{ server_name }}">{{ server_name }}</b></div>
+      <div class="sidebar-note-row"><span>REGION</span><b>ZH-CN</b></div>
+      <div class="sidebar-note-row"><span>UPTIME</span><b>{{ server_uptime }}</b></div>
+    </div>
+
+    <div class="sidebar-user">
+      {{ avatar(user.display_name, user.avatar_color, 40, user.role, ('/files/avatars/' ~ user.id) if user.avatar_path else '') }}
+      <div class="sidebar-user-copy">
+        <strong>{{ user.display_name }}</strong>
+        <span>{{ user.title or '成员' }}</span>
+      </div>
+      <form method="post" action="/logout" class="logout-form">
+        {{ csrf_field() }}
+        <button class="icon-button sidebar-logout" type="submit" title="退出登录" aria-label="退出登录">{{ icon('logout', 18) }}</button>
+      </form>
+    </div>
+  </aside>
+
+  <div class="app-main">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="icon-button mobile-menu" type="button" data-sidebar-open aria-label="打开导航">{{ icon('menu', 21) }}</button>
+        <div class="breadcrumbs" aria-label="面包屑">
+          <span class="crumb-project">{{ project.name }}</span>
+          <span class="crumb-separator">/</span>
+          <span class="crumb-page">{{ breadcrumb or nav_labels.get(active_nav, '看板') }}</span>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <form class="global-search" action="/search" method="get" role="search">
+          <span class="search-icon">{{ icon('search', 16) }}</span>
+          <input type="search" name="q" placeholder="搜索资源、构建、任务…" value="{{ q if q is defined else '' }}" aria-label="搜索" data-global-search>
+          <kbd>/</kbd>
+        </form>
+        <div class="notification-wrap">
+          <button class="topbar-icon-button" type="button" aria-label="近期动态" data-notification-toggle>
+            {{ icon('bell', 19) }}
+            <span class="notification-ping" aria-hidden="true"></span>
+          </button>
+          <div class="notification-popover" id="notificationPopover" hidden>
+            <div class="popover-head">
+              <div><span class="eyebrow">ACTIVITY</span><h3>近期动态</h3></div>
+              <a href="/workflow">查看项目</a>
+            </div>
+            <div class="notification-list" data-notification-list>
+              <div class="mini-skeleton"></div>
+            </div>
+          </div>
+        </div>
+        <span class="topbar-divider"></span>
+        <a class="topbar-user" href="/settings">
+          {{ avatar(user.display_name, user.avatar_color, 30, user.role, ('/files/avatars/' ~ user.id) if user.avatar_path else '') }}
+          <span>{{ user.display_name }}</span>
+        </a>
+      </div>
+    </header>
+
+    <main class="page-content">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+
+<div class="toast-container" id="toastContainer" aria-live="polite" aria-atomic="true"></div>
+{% block modals %}{% endblock %}
+{% include "partials/onboarding_modal.html" %}
+{% include "partials/repo_float.html" %}
+<script src="/static/js/app.js?v={{ app_version }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

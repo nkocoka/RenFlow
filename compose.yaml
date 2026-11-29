@@ -1,0 +1,24 @@
+services:
+  renflow:
+    build: .
+    image: renflow:0.2.0
+    container_name: renflow
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      RENFLOW_ENV: production
+      # Set to "1" when the instance is served over HTTPS (recommended).
+      RENFLOW_SECURE_COOKIES: "${RENFLOW_SECURE_COOKIES:-0}"
+      RENFLOW_SESSION_DAYS: "14"
+      RENFLOW_TIMEZONE: "${RENFLOW_TIMEZONE:-Asia/Shanghai}"
+      RENFLOW_SERVER_NAME: "${RENFLOW_SERVER_NAME:-}"
+      RENFLOW_MAX_UPLOAD_MB: "96"
+      RENFLOW_MAX_BUILD_MB: "512"
+      RENFLOW_WORKERS: "1"
+      # First run: open /setup and create the super administrator.
+    volumes:
+      - renflow_data:/app/data
+
+volumes:
+  renflow_data:

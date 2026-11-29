@@ -1,0 +1,37 @@
+{% if onboarding %}
+<div class="modal onboarding-modal" id="onboardingModal" hidden>
+  <div class="modal-backdrop" data-close-modal></div>
+  <div class="modal-card onboarding-card" role="dialog" aria-modal="true" aria-labelledby="onboardingTitle">
+    <div class="modal-head onboarding-head">
+      <div>
+        <span class="eyebrow">WELCOME / {{ onboarding.role_label }}</span>
+        <h2 id="onboardingTitle">你好，{{ user.display_name }}</h2>
+        <p>这是你的账户在 RenFlow 中的权限范围与可用功能。</p>
+      </div>
+      <button class="icon-button" type="button" data-close-modal aria-label="关闭">{{ icon('close', 20) }}</button>
+    </div>
+    <div class="modal-body onboarding-body">
+      <div class="onboarding-role">
+        <span class="onboarding-role-dot"></span>
+        <span>当前账户角色</span>
+        <b>{{ onboarding.role_label }}</b>
+      </div>
+      <section class="onboarding-section">
+        <span class="onboarding-label">账户权限</span>
+        <div class="onboarding-chips">
+          {% for permission in onboarding.permissions %}<span>{{ permission }}</span>{% endfor %}
+        </div>
+      </section>
+      <section class="onboarding-section">
+        <span class="onboarding-label">可用功能</span>
+        <ul class="onboarding-features">
+          {% for feature in onboarding.features %}<li>{{ feature }}</li>{% endfor %}
+        </ul>
+      </section>
+      <div class="onboarding-actions">
+        <button type="button" class="button button-primary" data-close-modal>开始使用</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}

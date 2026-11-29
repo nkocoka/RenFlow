@@ -1,0 +1,59 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "renflow"
+version = "0.2.0"
+description = "A workflow-first collaboration cockpit for Ren'Py visual novel teams."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "NKOCOKA" }]
+maintainers = [{ name = "NKOCOKA" }]
+keywords = ["renpy", "visual-novel", "workflow", "fastapi", "game-development"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Framework :: FastAPI",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Topic :: Internet :: WWW/HTTP :: Site Management",
+]
+dependencies = [
+  "fastapi>=0.115,<1.0",
+  "uvicorn[standard]>=0.30,<1.0",
+  "jinja2>=3.1,<4.0",
+  "python-multipart>=0.0.9,<1.0",
+  "python-dotenv>=1.0,<2.0",
+  "tzdata>=2024.1",
+  "Pillow>=10,<13",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "httpx>=0.27", "playwright>=1.45"]
+
+[project.scripts]
+renflow = "app.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/renflow/renflow"
+Source = "https://github.com/renflow/renflow"
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.setuptools.package-data]
+app = ["templates/**/*.html", "static/**/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+
+[tool.ruff.lint]
+# FastAPI's File(...)/Form(...) defaults are the documented API, and these
+# checks produce false positives for sqlite3.Row and intentional build strings.
+ignore = ["B008", "FURB162", "SIM118", "ISC004"]

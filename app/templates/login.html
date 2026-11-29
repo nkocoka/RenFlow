@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="{{ app_author }}">
+  <meta name="theme-color" content="#0D1411">
+  <title>登录 · RenFlow</title>
+  <link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/app.css?v={{ app_version }}">
+</head>
+<body class="login-body{% if brand_icon %} has-custom-brand{% endif %}"{% if brand_icon %} style="--brand-icon: url('{{ brand_icon_url }}')"{% endif %}>
+<main class="login-shell">
+  <section class="login-visual">
+    <div class="login-visual-grid"></div>
+    <a class="login-brand" href="/login">
+      <span class="brand-mark brand-mark-lg"><span class="brand-plane plane-a"></span><span class="brand-plane plane-b"></span><span class="brand-plane plane-c"></span></span>
+      <span class="brand-text"><strong>{{ app_name }}</strong><small>{{ app_tagline }}</small></span>
+    </a>
+
+    <div class="login-copy">
+      <span class="login-system-code">RENFLOW / SYSTEM v{{ app_version }}</span>
+      <div class="login-display">{{ login_title }}</div>
+      <div class="login-display-sub">{{ login_subtitle }}</div>
+      <div class="login-spec-grid">
+        <div><span>MODULES</span><b>04</b></div>
+        <div><span>VERSION</span><b>v{{ app_version }}</b></div>
+        <div><span>ACCESS</span><b>AUTH</b></div>
+        <div><span>AUTHOR</span><b>{{ app_author }}</b></div>
+      </div>
+    </div>
+
+    <div class="login-tree" aria-hidden="true">
+      <div class="login-tree-label"><span>WORKFLOW SCHEMATIC</span><span>REV.02</span></div>
+      <svg viewBox="0 0 760 340" preserveAspectRatio="xMidYMid meet">
+        <g fill="none" stroke-linecap="round">
+          <path d="M510 10V120H142" stroke="#4B7BFF" stroke-width="1.8" opacity=".9"/>
+          <path d="M510 120H620" stroke="#55A878" stroke-width="1.8"/>
+          <path d="M142 120V220" stroke="#F26B3A" stroke-width="1.5"/>
+          <path d="M620 120V220" stroke="#55A878" stroke-width="1.5"/>
+          <path d="M34 220H250" stroke="#F26B3A" stroke-width="1.2" opacity=".8"/>
+          <path d="M536 220H704" stroke="#55A878" stroke-width="1.2" opacity=".8"/>
+          <path d="M34 220V282M142 220V282M250 220V282" stroke="#F26B3A" stroke-width="1.1" opacity=".7"/>
+          <path d="M536 220V282M620 220V282M704 220V282" stroke="#55A878" stroke-width="1.1" opacity=".7"/>
+        </g>
+        <g>
+          <circle cx="510" cy="10" r="4.5" fill="#F4F6F3"/>
+          <circle cx="510" cy="120" r="3.5" fill="#4B7BFF"/>
+          <circle cx="142" cy="120" r="3" fill="#F26B3A"/>
+          <circle cx="620" cy="120" r="3" fill="#55A878"/>
+          <circle cx="142" cy="220" r="3" fill="#F26B3A"/>
+          <circle cx="620" cy="220" r="3" fill="#55A878"/>
+          <g fill="#F4F6F3" opacity=".78" font-family="'Cascadia Mono','Consolas',monospace" font-size="11.5" letter-spacing="1" text-anchor="middle">
+            <text x="34" y="312" opacity=".52">SCRIPT</text>
+            <text x="142" y="300">ASSET</text><text x="142" y="316" opacity=".45">VERSIONED</text>
+            <text x="250" y="312" opacity=".52">SCENE</text>
+            <text x="536" y="300">BUILD</text><text x="536" y="316" opacity=".45">VERSIONED</text>
+            <text x="620" y="312" opacity=".52">QA</text>
+            <text x="704" y="312" opacity=".52">RELEASE</text>
+          </g>
+        </g>
+      </svg>
+    </div>
+
+    <div class="login-visual-footer">
+      <span>RENFLOW</span>
+      <span>v{{ app_version }}</span>
+    </div>
+  </section>
+
+  <section class="login-panel">
+    <div class="login-panel-inner">
+      <a class="login-mobile-brand" href="/login">
+        <span class="brand-mark brand-mark-sm"><span class="brand-plane plane-a"></span><span class="brand-plane plane-b"></span><span class="brand-plane plane-c"></span></span>
+        <span class="brand-text"><strong>{{ app_name }}</strong><small>{{ app_tagline }}</small></span>
+      </a>
+      <div class="login-kicker"><span></span> AUTHENTICATION</div>
+      <h2>登录</h2>
+
+      {% if error %}
+      <div class="form-alert" role="alert">{{ icon('warning', 17) }}<span>{{ error }}</span></div>
+      {% endif %}
+
+      <form method="post" action="/login" class="login-form" data-login-form>
+        <input type="hidden" name="next" value="{{ next_path }}">
+        <label class="field">
+          <span>账户名 / 邮箱</span>
+          <div class="input-wrap">
+            <span class="input-icon">{{ icon('user', 18) }}</span>
+            <input type="text" name="username" id="loginUsername" autocomplete="username" value="{{ username|default('') }}" placeholder="username" required autofocus>
+          </div>
+        </label>
+        <label class="field">
+          <span>密码</span>
+          <div class="input-wrap">
+            <span class="input-icon">{{ icon('lock', 18) }}</span>
+            <input type="password" name="password" id="loginPassword" autocomplete="current-password" placeholder="••••••••" required>
+            <button type="button" class="password-toggle" data-password-toggle aria-label="显示密码">{{ icon('eye', 18) }}</button>
+          </div>
+        </label>
+        <button class="button button-primary button-login" type="submit">
+          <span>进入系统</span>{{ icon('arrow-right', 19) }}
+        </button>
+      </form>
+
+      <footer class="login-footer">
+        <span>RenFlow <small class="login-byline">by <a href="https://space.bilibili.com/49314353" target="_blank" rel="noopener noreferrer">NKocoka</a></small></span>
+        <span>v{{ app_version }}</span>
+      </footer>
+    </div>
+  </section>
+</main>
+{% include "partials/repo_float.html" %}
+<script src="/static/js/app.js?v={{ app_version }}"></script>
+</body>
+</html>
