@@ -1,7 +1,3 @@
-<p align="center">
-  <img src="app/static/img/favicon.svg" width="128" alt="RenFlow Logo">
-</p>
-
 # RenFlow
 <p align="center">
   <img src="app/static/img/favicon.svg" width="128" alt="RenFlow Logo">
