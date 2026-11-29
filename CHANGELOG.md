@@ -73,3 +73,5 @@ First public, runnable release.
 - Build content runs same-origin with the app inside a sandboxed iframe; trusted team builds only.
 - Image-only visual version comparison.
 - SQLite and local filesystem only; single-worker deployment recommended.
+
+- Desktop and source launchers now bind to `0.0.0.0` by default for LAN access; `--host` and `--port` remain fully overrideable, with a console warning and LAN URL.

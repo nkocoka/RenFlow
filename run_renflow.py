@@ -18,6 +18,8 @@ import traceback
 import webbrowser
 from pathlib import Path
 
+from app.network import wildcard_notice
+
 logger = logging.getLogger("renflow.launcher")
 
 
@@ -64,8 +66,8 @@ def _set_console_title() -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Run RenFlow as a local Windows app.")
-    parser.add_argument("--host", default="127.0.0.1", help="Bind address (default: 127.0.0.1)")
+    parser = argparse.ArgumentParser(description="Run RenFlow as a local or LAN-accessible app.")
+    parser.add_argument("--host", default="0.0.0.0", help="Bind address (default: 0.0.0.0, all interfaces)")
     parser.add_argument("--port", type=int, default=8000, help="Preferred port (default: 8000)")
     parser.add_argument("--data-dir", type=Path, help="Writable data directory (default: <exe>/data)")
     parser.add_argument("--no-browser", action="store_true", help="Do not open the browser")
@@ -99,6 +101,10 @@ def main() -> int:
     print("  First run   : open /setup to create the super administrator")
     print("  Stop        : press Ctrl+C in this window")
     print("=" * 68)
+    notice = wildcard_notice(args.host, port)
+    if notice:
+        print(notice)
+        print("=" * 68)
 
     if not args.no_browser:
         _open_browser_when_ready(args.host, port, url)

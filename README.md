@@ -1,4 +1,7 @@
 # RenFlow
+<p align="center">
+  <img src="app/static/img/favicon.svg" width="128" alt="RenFlow Logo">
+</p>
 
 RenFlow 是一个面向 Ren'Py 视觉小说团队的开源 Web 协作系统，提供资源版本管理、Web 构建试玩、开发进度看板和团队协作。它不替代 Git/GitLab 的代码仓库功能，而是把制作组每天需要查看和确认的内容集中在一个项目视图中。
 
@@ -32,7 +35,7 @@ RenFlow 是一个面向 Ren'Py 视觉小说团队的开源 Web 协作系统，�
 RenFlow 不预置演示账户。第一次访问会进入初始化页，要求创建唯一的超级管理员：
 
 1. 安装依赖并启动服务；
-2. 打开 <http://127.0.0.1:8000>；
+2. 打开 <http://127.0.0.1:8000>（同一局域网内也可使用 `http://<本机IP>:8000`）；
 3. 在初始化页填写显示名称、邮箱、账户名和密码；
 4. 密码至少 10 位，并同时包含字母和数字；
 5. 创建完成后进入看板。
@@ -55,13 +58,24 @@ python -m venv .venv
 source .venv/bin/activate
 
 pip install -r requirements.txt
-python -m uvicorn app.main:app --reload --port 8000
+# 默认监听 0.0.0.0:8000，可被同一局域网访问
+python -m app
 ```
+
+需要热重载或直接使用 uvicorn 时，显式指定监听地址：
+
+```bash
+python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+```
+
+如只允许本机访问，使用 `--host 127.0.0.1`。
 
 也可以直接使用 CLI：
 
 ```bash
 python -m app --port 8000
+# 自定义监听地址
+python -m app --host 127.0.0.1 --port 8123
 # 或
 pip install -e .
 renflow --port 8000

@@ -59,8 +59,8 @@ def _env_int(name: str, default: int) -> int:
 class Settings:
     """Runtime settings.
 
-    The defaults are intentionally zero-config: ``python -m uvicorn app.main:app``
-    creates a local SQLite database and demo workspace on first boot.
+    The defaults are intentionally zero-config: ``python -m app`` creates a
+    SQLite database and demo workspace on first boot, listening on 0.0.0.0.
     """
 
     base_dir: Path = BASE_DIR

@@ -7,6 +7,7 @@ import argparse
 import uvicorn
 
 from .config import APP_VERSION
+from .network import wildcard_notice
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -24,6 +25,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main() -> None:
     args = build_parser().parse_args()
+    notice = wildcard_notice(args.host, args.port)
+    if notice:
+        print(notice, flush=True)
     uvicorn.run(
         "app.main:app",
         host=args.host,

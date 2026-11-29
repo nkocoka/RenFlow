@@ -137,6 +137,19 @@ def writer_client(app, admin_client):
         yield client
 
 
+def test_launchers_default_to_all_interfaces_and_accept_overrides():
+    from app.cli import build_parser as build_cli_parser
+    from run_renflow import build_parser as build_launcher_parser
+
+    for build_parser in (build_cli_parser, build_launcher_parser):
+        defaults = build_parser().parse_args([])
+        assert defaults.host == "0.0.0.0"
+        assert defaults.port == 8000
+        custom = build_parser().parse_args(["--host", "127.0.0.1", "--port", "8123"])
+        assert custom.host == "127.0.0.1"
+        assert custom.port == 8123
+
+
 def test_health(tmp_path):
     test_app = create_app(Settings(base_dir=BASE, data_dir=tmp_path / "health"))
     with TestClient(test_app) as client:
