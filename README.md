@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="app/static/img/favicon.svg" width="128" alt="RenFlow Logo">
+</p>
+
 # RenFlow
 
 RenFlow 是一个面向 Ren'Py 视觉小说团队的开源 Web 协作系统，提供资源版本管理、Web 构建试玩、开发进度看板和团队协作。它不替代 Git/GitLab 的代码仓库功能，而是把制作组每天需要查看和确认的内容集中在一个项目视图中。
