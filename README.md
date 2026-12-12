@@ -82,6 +82,32 @@ pip install -e .
 renflow --port 8000
 ```
 
+### 自动重启与看门狗
+
+官方启动入口（`python -m app`、`python run_renflow.py` 与 `RenFlow.exe`）现在默认启动一个轻量监督进程：
+
+- 每天 **00:00** 强制重启工作进程
+- 每 10 秒检查一次 `/healthz`
+- 连续检测失败约 40 秒后判定卡死，强制重启
+- 自动关闭 Windows 控制台的 QuickEdit 选择模式，避免误点控制台后服务被暂停
+- 工作进程退出后自动重新拉起
+
+可通过命令行自定义重启时间：
+
+```bash
+python -m app --restart-time 03:30
+python run_renflow.py --restart-time 03:30
+```
+
+需要临时关闭监督进程（仅调试用）：
+
+```bash
+python -m app --no-supervisor
+python run_renflow.py --no-supervisor
+```
+
+直接使用 `uvicorn app.main:app` 不会包含这层监督。
+
 ### Windows EXE
 
 仓库包含 PyInstaller 打包配置。构建完成后会得到单文件程序 `dist/RenFlow.exe`：

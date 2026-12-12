@@ -82,3 +82,5 @@ First public, runnable release.
 - Added explicit subtask creation entry points on the workflow header, task ledger and each branch card; the drawer pre-selects the chosen branch as parent.
 
 - Assets can now be linked to a leaf workflow subtask during upload; the selected task is shown on the resource detail and contributes directly to the task/branch asset counts.
+
+- Added a supervisor to `python -m app`, `python run_renflow.py` and the EXE: daily 00:00 forced restart, health-check watchdog for hangs, automatic worker restart, and Windows QuickEdit disabled to prevent accidental console pauses.

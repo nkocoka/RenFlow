@@ -149,6 +149,16 @@ def test_launchers_default_to_all_interfaces_and_accept_overrides():
         assert custom.host == "127.0.0.1"
         assert custom.port == 8123
 
+    from datetime import datetime
+
+    from app.supervisor import next_restart_at, parse_restart_time
+
+    assert parse_restart_time("00:00") == (0, 0)
+    assert parse_restart_time("24:99") == (0, 0)
+    late = datetime(2026, 12, 12, 23, 59, 30)
+    target = next_restart_at(late, "00:00")
+    assert target.day == 13 and target.hour == 0 and target.minute == 0
+
 
 def test_health(tmp_path):
     test_app = create_app(Settings(base_dir=BASE, data_dir=tmp_path / "health"))
